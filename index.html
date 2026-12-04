@@ -1,0 +1,1926 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Автоматизированное тестирование – ЛР7</title>
+  <style>
+    :root {
+      --ink: #171d29;
+      --body: #424a59;
+      --quiet: #5b6677;
+      --line: #cbd1dc;
+      --wire: #9da9bd;
+      --blue: #224dc7;
+      --blue-soft: #eef2fc;
+      --ok: #147a4b;
+      --ok-soft: #eaf6f0;
+      --bad: #b83232;
+      --bad-soft: #fbeeee;
+      font: 16px/1.5 "Segoe UI", Arial, sans-serif;
+      color: var(--ink);
+      background: #fff;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; overflow-x: clip; }
+    button { font: inherit; color: inherit; cursor: pointer; }
+    button:focus-visible { outline: 2px solid var(--blue); outline-offset: 5px; }
+
+    .page {
+      display: grid;
+      align-content: center;
+      width: min(100% - clamp(32px, 6vw, 108px), 1460px);
+      min-height: 100dvh;
+      margin-inline: auto;
+      padding-block: 28px;
+    }
+    .map {
+      position: relative;
+      isolation: isolate;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.37fr) minmax(0, 1fr);
+      grid-template-rows: repeat(3, minmax(120px, 1fr));
+      align-items: start;
+      gap: 14px clamp(36px, 5.2vw, 84px);
+      min-height: min(660px, calc(100dvh - 144px));
+      padding-block: clamp(45px, 6vw, 87px) clamp(30px, 4vw, 54px);
+      border-top: 1px solid var(--ink);
+    }
+    .map.is-board { padding-block: clamp(24px, 3vw, 49px) clamp(20px, 2.4vw, 36px); }
+    .connections {
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .center {
+      position: relative;
+      display: grid;
+      grid-area: 1 / 2 / 4;
+      align-items: center;
+      align-self: stretch;
+      container-type: inline-size;
+    }
+    .center::before, .center::after {
+      position: absolute;
+      top: var(--wire-top, 50%);
+      width: 1px;
+      height: var(--wire-height, 1px);
+      background: var(--wire);
+      content: "";
+    }
+    .center::before { left: 0; }
+    .center::after { right: 0; }
+    .is-focused .center::before, .is-focused .center::after,
+    .is-topic-overview .center::before, .is-topic-overview .center::after { background: var(--blue); }
+    .center-copy {
+      position: relative;
+      min-width: 0;
+      padding-inline: clamp(16px, 2.15vw, 33px);
+    }
+    .center-copy::after {
+      display: block;
+      width: clamp(38px, 6vw, 72px);
+      height: 3px;
+      margin-top: clamp(15px, 2.2vw, 27px);
+      background: var(--blue);
+      content: "";
+    }
+    .root-title, .focus-title {
+      margin: 0;
+      font-size: clamp(20px, calc(10cqi - 4.9px), 44px);
+      font-weight: 720;
+      line-height: 1.04;
+      letter-spacing: -.061em;
+    }
+    .root-title span { display: block; margin-top: .13em; }
+    .focus-title { text-align: center; text-wrap: pretty; }
+    .focus-label { display: inline-block; max-width: 100%; }
+    .is-focused .center-copy::after { margin-inline: auto; }
+    .focus-title:focus { outline: 0; }
+    .section-context {
+      display: grid;
+      gap: 1px;
+      margin: 14px 0 0;
+      color: var(--quiet);
+      font-size: 13px;
+      line-height: 1.36;
+    }
+    .section-context strong { color: var(--ink); font-size: clamp(17px, 1.8vw, 23px); font-weight: 680; }
+
+    .section-nav {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      margin-top: 18px;
+      padding: 4px 0;
+      border: 0;
+      background: transparent;
+      color: var(--quiet);
+      font-size: 13px;
+      font-weight: 650;
+      transition: color .2s ease;
+    }
+    .section-nav.prev-nav {
+      margin-top: 0;
+      margin-bottom: 14px;
+    }
+    .section-nav:hover, .section-nav:focus-visible { color: var(--blue); }
+    .section-nav .arrow {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border: 1px solid var(--wire);
+      border-radius: 50%;
+      font-size: 13px;
+      line-height: 1;
+      transition: border-color .2s ease, background .2s ease, color .2s ease;
+    }
+    .section-nav:hover .arrow, .section-nav:focus-visible .arrow {
+      border-color: var(--blue);
+      background: var(--blue-soft);
+      color: var(--blue);
+    }
+
+    .node {
+      position: relative;
+      display: block;
+      width: 100%;
+      min-width: 0;
+      margin: 0;
+      background: transparent;
+      padding: 14px 0 0;
+      border: 0;
+      border-top: 1px solid var(--line);
+      text-align: left;
+    }
+    .node[data-side="left"] { grid-column: 1; }
+    .node[data-side="right"] { grid-column: 3; }
+    .detail-col {
+      display: flex;
+      flex-direction: column;
+      gap: clamp(24px, 4vw, 58px);
+      align-self: center;
+      grid-row: 1 / 4;
+      min-width: 0;
+    }
+    .detail-col[data-side="left"] { grid-column: 1; }
+    .detail-col[data-side="right"] { grid-column: 3; }
+    button.node {
+      min-height: 62px;
+      transition: border-color .2s ease, color .2s ease;
+    }
+    button.node:hover, button.node:focus-visible { border-color: var(--blue); color: var(--blue); }
+    .terminal {
+      position: absolute;
+      top: -1px;
+      left: 0;
+      width: 6px;
+      height: 6px;
+      background: var(--ink);
+      transform: translate(-50%, -50%);
+    }
+    [data-side="left"] > .terminal { right: 0; left: auto; transform: translate(50%, -50%); }
+    button.node:hover .terminal, button.node:focus-visible .terminal, .is-focused .terminal { background: var(--blue); }
+    .node-title {
+      display: block;
+      margin: 0;
+      font-size: clamp(20px, 2.1vw, 30px);
+      font-weight: 680;
+      line-height: 1.14;
+      letter-spacing: -.036em;
+      text-wrap: pretty;
+    }
+    .question .node-title { display: inline-block; max-width: 100%; }
+    .question-group {
+      display: grid;
+      grid-template-rows: auto repeat(3, minmax(0, 1fr));
+      grid-row: 1 / 4;
+      gap: clamp(14px, 2.2vw, 31px);
+      align-self: center;
+      min-width: 0;
+    }
+    .question-group[data-side="left"] { grid-column: 1; text-align: right; }
+    .question-group[data-side="right"] { grid-column: 3; }
+    .group-title {
+      margin: 0;
+      padding-inline: 14px;
+      color: var(--blue);
+      font-size: clamp(14px, 1.3vw, 18px);
+      font-weight: 680;
+      letter-spacing: -.015em;
+      line-height: 1.25;
+    }
+    .question-group .question {
+      grid-area: auto;
+      display: flex;
+      align-items: center;
+      min-height: clamp(62px, 8.5vw, 115px);
+      padding: 8px 14px;
+      border: 0;
+    }
+    .question-group[data-side="left"] .question { justify-content: flex-end; text-align: right; }
+    .question-group .terminal { top: 50%; background: var(--blue); }
+    .question:hover .node-title, .question:focus-visible .node-title { text-decoration: underline; text-underline-offset: .18em; }
+    .is-focused .node-title { font-size: clamp(18px, 1.8vw, 25px); }
+    .is-focused:not(.is-vr) .example-leaf { border-top-color: var(--blue); }
+    .is-focused:not(.is-vr) .example-leaf .terminal {
+      width: 9px;
+      height: 9px;
+      border: 2px solid var(--blue);
+      border-radius: 50%;
+      background: #fff;
+    }
+    .example-label {
+      display: block;
+      margin: 0 0 3px;
+      color: var(--blue);
+      font-size: 13px;
+      font-weight: 650;
+    }
+    .is-vr .example-label { display: none; }
+    .reply {
+      max-width: 38ch;
+      margin: 8px 0 0;
+      color: var(--body);
+      font-size: clamp(16px, 1.55vw, 22px);
+      line-height: 1.44;
+      text-wrap: pretty;
+      overflow-wrap: anywhere;
+    }
+    .reply ol { display: grid; gap: 5px; margin: 0; padding-inline-start: 1.4em; }
+    .reply li { padding-inline-start: .2em; }
+    .reply li::marker { color: var(--blue); font-weight: 650; }
+    .code-snippet {
+      margin: 10px 0 0;
+      padding: 8px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #f6f8fc;
+      color: var(--quiet);
+      font-family: Consolas, "Courier New", monospace;
+      font-size: clamp(12.5px, 1.05vw, 14px);
+      line-height: 1.42;
+    }
+    .code-steps { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+    .code-line {
+      padding: 4px 0;
+      border: 1px solid var(--line);
+      border-radius: 3px;
+      background: #fff;
+      color: inherit;
+      font: inherit;
+      text-align: center;
+      transition: background .2s ease, border-color .2s ease, color .2s ease;
+    }
+    .code-line:hover {
+      background: rgba(34, 77, 199, .06);
+      color: var(--ink);
+    }
+    .code-line.is-active {
+      border-color: var(--blue);
+      background: var(--blue-soft);
+      color: var(--ink);
+      font-weight: 600;
+    }
+    .code-active { margin: 8px 0 0; color: var(--ink); font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .return-branch { align-self: center; color: var(--blue); }
+    .return-branch .node-title span { margin-right: .25em; font-weight: 500; }
+
+    /* Interactive VR Grab Test Demo */
+    .board-col {
+      display: grid;
+      gap: 12px;
+      align-self: center;
+      min-width: 0;
+    }
+    .board-col[data-side="left"] { grid-column: 1; grid-row: 1 / 4; }
+    .board-col[data-side="right"] { grid-column: 3; grid-row: 1 / 4; }
+    .board-card, .board-cta {
+      position: relative;
+      min-width: 0;
+      padding: 11px 0 0;
+      border: 0;
+      border-top: 1px solid var(--line);
+      background: transparent;
+      text-align: left;
+    }
+    .board-card-title {
+      margin: 0 0 7px;
+      color: var(--ink);
+      font-size: clamp(17px, 1.65vw, 23px);
+      font-weight: 680;
+      line-height: 1.18;
+      text-wrap: pretty;
+    }
+    .board-card p, .board-cta p {
+      margin: 0;
+      color: var(--body);
+      font-size: clamp(14px, 1.18vw, 17px);
+      line-height: 1.38;
+    }
+    .board-card .tool-names { margin-top: 6px; color: var(--quiet); font-size: clamp(12px, 1.07vw, 15px); }
+    .board-cta {
+      display: block;
+      width: 100%;
+      padding: 13px;
+      border: 1px solid var(--blue);
+      border-radius: 6px;
+      background: #f7f9ff;
+    }
+    .board-cta:hover .board-cta-action { text-decoration: underline; text-underline-offset: 4px; }
+    .board-cta img {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: 180px;
+      margin: 10px 0;
+      object-fit: contain;
+      background: #f0f3f9;
+    }
+    .board-cta-action { color: var(--blue); font-size: 15px; font-weight: 700; }
+    .board-card .sample {
+      border-left: 2px solid #b4c6f4;
+      padding: 2px 0 2px 9px;
+      color: var(--ink);
+    }
+    .board-card .sample + p { margin-top: 7px; }
+    .board-card figure + p { margin-top: 7px; }
+    .sample strong { font-weight: 680; }
+    .tool-flow {
+      display: grid;
+      grid-template-columns: minmax(0, 1.13fr) auto minmax(0, .87fr);
+      align-items: baseline;
+      gap: 7px;
+      padding: 3px 0 3px 8px;
+      border-left: 2px solid #b4c6f4;
+    }
+    .tool-flow .tool-values { display: flex; flex-wrap: wrap; column-gap: 12px; row-gap: 3px; }
+    .tool-flow .tool-caption { display: block; color: var(--quiet); font-size: 12px; line-height: 1.24; }
+    .tool-flow strong, .tool-flow code { font-size: clamp(16px, 1.46vw, 22px); line-height: 1.17; }
+    .tool-flow code { font-size: clamp(14px, 1.37vw, 20px); }
+    .tool-flow strong { color: var(--ink); font-weight: 720; }
+    .tool-flow .tool-input { white-space: nowrap; }
+    .tool-flow .tool-arrow { color: var(--blue); font-size: 20px; font-weight: 650; }
+    .board-card code {
+      color: var(--blue);
+      font: 600 .95em/1.35 Consolas, monospace;
+      overflow-wrap: anywhere;
+    }
+    .example-material { margin-top: 11px; }
+    .example-material p { margin: 0; }
+    .result-grid { display: grid; }
+    .result-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+    .result-tile {
+      min-width: 0;
+      padding: 8px 7px 7px;
+      border-top: 2px solid var(--line);
+      background: #f7f9ff;
+    }
+    .result-tile b {
+      display: block;
+      margin-top: 3px;
+      color: var(--ink);
+      font-size: clamp(16px, 2vw, 27px);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.05;
+      white-space: nowrap;
+    }
+    .result-tile .small { color: var(--quiet); font-size: 12px; }
+    .result-tile.is-mismatch { border-top-color: var(--bad); background: var(--bad-soft); }
+    .result-tile.is-mismatch b { color: var(--bad); }
+    .lesson-caption, .example-material .lesson-caption {
+      margin: 0 0 8px;
+      color: var(--body);
+      font-size: clamp(14px, 1.18vw, 17px);
+      line-height: 1.35;
+    }
+    .decision-flow { display: grid; gap: 7px; margin: 9px 0 0; padding: 0; list-style: none; }
+    .decision-flow li { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: baseline; color: var(--body); font-size: 14px; }
+    .decision-flow li::before { content: '→'; color: var(--blue); }
+    .failure-path {
+      display: grid;
+      gap: 6px;
+      margin: 0 0 0 10px;
+      padding: 9px 0 0 28px;
+      border-left: 1px solid var(--wire);
+      color: var(--body);
+      font-size: clamp(13px, 1.12vw, 16px);
+      line-height: 1.38;
+    }
+    .failure-path li::marker { color: var(--blue); font-weight: 680; }
+    .role-transfer, .cart-fixture, .request-study, .ar-anchoring, .answer-reject { margin: 0; min-width: 0; }
+    .role-transfer { display: grid; gap: 7px; color: var(--body); font-size: clamp(14px, 1.16vw, 17px); }
+    .role-transfer b { display: block; color: var(--ink); font-size: 1.07em; }
+    .role-condition { display: flex; gap: 8px; align-items: baseline; padding-block: 4px; color: var(--blue); }
+    .role-condition span:first-child { font-size: 18px; font-weight: 680; }
+    .role-condition strong { display: block; font-size: 1.14em; white-space: nowrap; }
+    .cart-fixture { display: grid; gap: 8px; font-size: clamp(14px, 1.16vw, 17px); }
+    .cart-fixture table { width: 100%; border-collapse: collapse; }
+    .cart-fixture caption { padding: 0 0 4px; color: var(--quiet); text-align: left; }
+    .cart-fixture td { padding: 3px 0; border-top: 1px solid var(--line); }
+    .cart-fixture td:last-child { text-align: right; white-space: nowrap; }
+    .fixture-runs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    .fixture-runs span { padding-top: 4px; border-top: 2px solid #b4c6f4; font-weight: 600; }
+    .fixture-repeat, .fixture-check { color: var(--body); }
+    .fixture-repeat span { margin-right: 5px; color: var(--blue); font-size: 17px; }
+    .fixture-check b { color: var(--blue); font-size: 1.22em; white-space: nowrap; }
+    .request-study { display: grid; gap: 4px; }
+    .request-rate { display: grid; grid-template-columns: 47px minmax(0, 1fr); align-items: center; gap: 5px; }
+    .request-rate span:first-child { color: var(--quiet); font-size: 12px; }
+    .request-dots {
+      width: 100%;
+      height: 8px;
+      background: radial-gradient(circle, var(--blue) 2px, transparent 2.8px) left center / var(--interval) 8px space no-repeat;
+    }
+    .request-study figcaption { margin-top: 3px; color: var(--body); font-size: clamp(14px, 1.18vw, 17px); }
+    .ar-views { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 6px; }
+    .ar-view { text-align: center; color: var(--quiet); font-size: 11.5px; font-weight: 650; }
+    .ar-surface { position: relative; display: block; height: 42px; margin-bottom: 3px; background: #f7f9ff; }
+    .ar-table { position: absolute; inset: 14px 14% 7px; border: 1px solid #8195bd; background: #e4ecfc; transform: skewY(-9deg); }
+    .ar-view.other-angle .ar-table { transform: skewY(9deg); }
+    .ar-object { position: absolute; top: 11px; left: calc(50% - 6px); width: 12px; height: 13px; background: var(--blue); box-shadow: 3px -3px 0 #7f9ae3; }
+    .ar-move { color: var(--blue); font-weight: 680; }
+    .ar-anchoring figcaption { margin: 5px 0 7px; color: var(--ink); font-size: clamp(14px, 1.18vw, 17px); line-height: 1.3; }
+    .answer-reject { display: grid; gap: 4px; margin-top: 7px; padding: 4px 0 4px 9px; border-left: 2px solid var(--bad); }
+    .answer-reject blockquote { margin: 0; color: var(--ink); font-size: clamp(15px, 1.34vw, 19px); line-height: 1.3; }
+    .answer-reject b { color: var(--bad); white-space: nowrap; }
+    .answer-reject figcaption { color: var(--body); font-size: clamp(13px, 1.14vw, 16px); line-height: 1.32; }
+    .answer-reject figcaption strong { color: var(--bad); }
+    .reply .lesson-flow {
+      list-style: none;
+      counter-reset: lesson;
+      gap: 0;
+      margin: 9px 0 0;
+      padding: 0;
+    }
+    .lesson-flow li {
+      position: relative;
+      min-width: 0;
+      padding: 0 0 15px 32px;
+      counter-increment: lesson;
+    }
+    .lesson-flow li::before {
+      position: absolute;
+      top: 0;
+      left: 0;
+      display: grid;
+      place-items: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--blue-soft);
+      color: var(--blue);
+      font-size: 13px;
+      font-weight: 680;
+      content: counter(lesson);
+    }
+    .lesson-flow li:not(:last-child)::after {
+      position: absolute;
+      top: 24px;
+      bottom: 3px;
+      left: 10px;
+      width: 1px;
+      background: var(--line);
+      content: '';
+    }
+    .lesson-flow b { display: block; color: var(--ink); font-size: clamp(15px, 1.35vw, 20px); }
+    .lesson-flow small { display: block; color: var(--body); font-size: clamp(14px, 1.14vw, 17px); }
+    .board-card .answer-excerpt {
+      margin-top: 7px;
+      padding: 4px 0 4px 9px;
+      border-left: 2px solid #b4c6f4;
+    }
+    .board-card .answer-excerpt + .answer-excerpt { border-color: #7d9cee; }
+    .answer-excerpt strong { color: var(--blue); white-space: nowrap; }
+    .board-card .answer-equivalence {
+      margin: 8px 0 0;
+      color: var(--blue);
+      font-size: clamp(18px, 1.95vw, 27px);
+      font-weight: 720;
+      letter-spacing: -.025em;
+      line-height: 1.15;
+    }
+    .board-card .content-list { margin: 0; padding-inline-start: 1.15em; color: var(--body); font-size: clamp(14px, 1.16vw, 17px); }
+    .board-card .content-list li + li { margin-top: 4px; }
+    .map.is-vr {
+      grid-template-columns: minmax(0, 1fr) minmax(0, .86fr) minmax(0, 1.55fr);
+      column-gap: clamp(23px, 3.2vw, 54px);
+      padding-block: clamp(25px, 4vw, 60px) clamp(22px, 3vw, 42px);
+    }
+    .map.is-vr .detail-col { gap: clamp(14px, 2vw, 28px); }
+    .map.is-vr .return-branch { min-height: 42px; }
+    .vr-demo {
+      display: grid;
+      gap: 7px;
+      margin-top: 8px;
+      min-width: 0;
+    }
+    .vr-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+    .vr-tab {
+      padding: 4px 8px;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      background: #fff;
+      color: var(--quiet);
+      font-size: 14px;
+      font-weight: 650;
+    }
+    .vr-tab.is-active { border-color: var(--blue); background: var(--blue-soft); color: var(--blue); }
+    .vr-picture {
+      display: grid;
+      align-items: center;
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      background: #f1f4f9;
+      overflow: hidden;
+    }
+    .vr-render, .vr-stage {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: min(36dvh, 350px);
+      object-fit: contain;
+    }
+    .vr-stage { overflow: hidden; background: #f7f9ff; }
+    .projection-frame { fill: #fff; stroke: #cbd6e9; }
+    .projection-heading { fill: var(--ink); font: 700 16px "Segoe UI", Arial, sans-serif; }
+    .projection-label { fill: var(--quiet); font: 600 12px "Segoe UI", Arial, sans-serif; }
+    .projection-axis { stroke: #a7b9d1; stroke-dasharray: 4 5; }
+    .projection-zone { fill: #e4ecff; stroke: #527cd6; stroke-dasharray: 5 4; }
+    .projection-center { stroke: #829bc9; stroke-dasharray: 4 4; }
+    .projection-palm { fill: var(--ink); }
+    .projection-target { fill: var(--bad); stroke: #fff; stroke-width: 1.7; }
+    .vr-demo[data-selected="true"] .projection-target { fill: var(--ok); }
+    .vr-projection.is-relevant .projection-frame { stroke: var(--blue); }
+    .vr-projection.is-relevant .projection-heading { fill: var(--blue); }
+    .vr-status {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 13px;
+      line-height: 1.32;
+    }
+    .vr-status-title { display: flex; flex-wrap: wrap; gap: 3px 8px; align-items: baseline; }
+    .vr-case-title { margin: 0; color: var(--ink); font-size: clamp(16px, 1.61vw, 22px); line-height: 1.13; }
+    .vr-badge { padding: 2px 6px; border-radius: 3px; font-weight: 700; }
+    .vr-badge.ok { background: var(--ok-soft); color: var(--ok); }
+    .vr-badge.rejected { background: var(--blue-soft); color: var(--blue); }
+    .vr-caption {
+      margin: 0;
+      color: var(--body);
+      font-size: clamp(14px, 1.16vw, 17px);
+      line-height: 1.3;
+      overflow-wrap: anywhere;
+    }
+    .vr-match { color: var(--ok); font-size: 13px; font-weight: 650; }
+    .vr-controls { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; }
+    .vr-btn {
+      padding: 4px 7px;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      background: #fff;
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 650;
+    }
+    .vr-btn:hover:not(:disabled) { border-color: var(--blue); color: var(--blue); }
+    .vr-btn:disabled { opacity: .43; cursor: default; }
+    .vr-step-num { color: var(--quiet); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .vr-legend { display: flex; flex-wrap: wrap; gap: 3px 14px; margin: 0; padding: 0; font-size: 12px; list-style: none; }
+    .vr-legend li { display: inline-flex; gap: 4px; align-items: center; }
+    .vr-legend li::before { width: 9px; height: 9px; border-radius: 2px; background: var(--ink); content: ''; }
+    .vr-legend .zone::before { border: 1px dashed var(--blue); border-radius: 50%; background: var(--blue-soft); }
+    .vr-demo[data-mode="unity"][data-selected="true"] .vr-legend .zone::before { border-color: var(--ok); background: var(--ok-soft); }
+    .vr-demo[data-mode="unity"][data-selected="false"] .vr-legend .zone::before { border-color: var(--bad); background: var(--bad-soft); }
+    .vr-demo[data-selected="true"] .vr-legend .cube::before { background: var(--ok); }
+    .vr-demo[data-selected="false"] .vr-legend .cube::before { background: var(--bad); }
+
+    .toolbar {
+      position: relative;
+      z-index: 5;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      align-items: center;
+      gap: 8px;
+      min-height: 62px;
+      border-top: 1px solid var(--line);
+      background: #fff;
+    }
+    .tool-start { display: flex; align-items: center; gap: 14px; }
+    .tool-middle { display: flex; justify-content: center; gap: 12px; }
+    .tool-end { justify-self: end; }
+    .control {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 38px;
+      padding: 0 4px;
+      border: 0;
+      background: transparent;
+      color: var(--quiet);
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .control:hover { color: var(--blue); }
+    .control.primary { color: var(--blue); }
+    .control.primary:hover { text-decoration: underline; text-underline-offset: 5px; }
+    .control:disabled { visibility: hidden; }
+    .step-control { padding-inline: 10px; border: 1px solid var(--line); border-radius: 4px; }
+    .step-control:hover, .step-control:focus-visible { border-color: var(--blue); }
+    .counter { color: var(--quiet); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .control-short { display: none; }
+
+    .map.is-intro .center-copy { animation: rise .5s both cubic-bezier(.15,.7,.25,1); }
+    .map.is-intro .node-title { animation: rise .45s both cubic-bezier(.15,.7,.25,1); animation-delay: var(--delay); }
+    .map.is-traveling > * { visibility: hidden; }
+    @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+
+    .camera-frame {
+      position: fixed;
+      z-index: 3;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+    .map-ghost {
+      position: absolute;
+      min-height: 0;
+      margin: 0;
+      border-top-color: transparent;
+    }
+    .flight-label {
+      position: absolute;
+      margin: 0;
+      transform-origin: left top;
+      text-wrap: pretty;
+    }
+
+    @media (max-width: 860px) {
+      .page { width: calc(100% - 44px); padding-block: 17px 0; }
+      .map { grid-template-columns: minmax(0,1fr); grid-template-rows: auto; min-height: 0; gap: 22px; padding: 22px 0 30px 20px; }
+      .map.is-board, .map.is-vr { padding-block: 22px 30px; }
+      .map.is-vr { grid-template-columns: minmax(0, 1fr); }
+      .center { grid-area: auto; padding-block: 6px 19px; }
+      .center::before, .center::after { display: none; }
+      .center-copy { padding-inline: 0; }
+      .root-title, .focus-title { font-size: clamp(23px, 8.7cqi, 39px); }
+      .center-copy::after { margin-top: 13px; }
+      .map .node, .board-col[data-side], .detail-col[data-side] { grid-area: auto; min-height: auto; padding-top: 9px; }
+      .question-group[data-side] { grid-area: auto; gap: 6px; text-align: left; }
+      .group-title { padding-inline: 12px 0; margin-bottom: 4px; }
+      .question-group[data-side] .question { justify-content: flex-start; min-height: 44px; padding: 6px 0 6px 12px; text-align: left; }
+      .detail-col { gap: 22px; }
+      [data-side] > .terminal { left: 0; right: auto; transform: translate(-50%, -50%); }
+      .node-title { font-size: clamp(19px, 5.5vw, 27px); }
+      .reply { max-width: 60ch; font-size: 15px; }
+      .toolbar { position: sticky; bottom: 0; min-height: 52px; }
+    }
+    @media (max-width: 470px) {
+      .toolbar { grid-template-columns: auto 1fr auto; gap: 4px; }
+      .tool-middle { gap: 6px; }
+      .control { padding-inline: 3px; gap: 4px; font-size: 12px; }
+      .step-control { padding-inline: 6px; }
+      .control-long { display: none; }
+      .control-short { display: inline; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="map" aria-label="Интеллектуальная карта">
+      <canvas class="connections" aria-hidden="true"></canvas>
+      <div class="center">
+        <div class="center-copy">
+          <button class="section-nav prev-nav" id="prev-section" type="button" aria-keyshortcuts="ArrowUp" hidden>
+            <span class="arrow" aria-hidden="true">↑</span>
+            <span class="section-nav-label"></span>
+          </button>
+          <h1 class="root-title" id="root-title">Автоматизированное <span>тестирование</span></h1>
+          <h2 class="focus-title" tabindex="-1" hidden><span class="focus-label" data-flight="focus"></span></h2>
+          <p class="section-context" hidden><span></span><strong></strong></p>
+          <button class="section-nav next-nav" id="next-section" type="button" aria-keyshortcuts="ArrowDown">
+            <span class="arrow" aria-hidden="true">↓</span>
+            <span class="section-nav-label"></span>
+          </button>
+        </div>
+      </div>
+
+      <div class="board-col" id="board-left" data-side="left" hidden></div>
+      <div class="board-col" id="board-right" data-side="right" hidden></div>
+      <section class="question-group" data-side="left" aria-labelledby="questions-about">
+        <h2 class="group-title" id="questions-about">Устройство автотеста</h2>
+        <button class="node question" type="button" data-side="left">
+          <span class="terminal" aria-hidden="true"></span>
+          <span class="node-title" data-flight="0"></span>
+        </button>
+        <button class="node question" type="button" data-side="left">
+          <span class="terminal" aria-hidden="true"></span>
+          <span class="node-title" data-flight="1"></span>
+        </button>
+        <button class="node question" type="button" data-side="left">
+          <span class="terminal" aria-hidden="true"></span>
+          <span class="node-title" data-flight="2"></span>
+        </button>
+      </section>
+      <section class="question-group" data-side="right" aria-labelledby="questions-practice">
+        <h2 class="group-title" id="questions-practice">Работа с автотестами</h2>
+        <button class="node question" type="button" data-side="right">
+          <span class="terminal" aria-hidden="true"></span>
+          <span class="node-title" data-flight="3"></span>
+        </button>
+        <button class="node question" type="button" data-side="right">
+          <span class="terminal" aria-hidden="true"></span>
+          <span class="node-title" data-flight="4"></span>
+        </button>
+        <button class="node question" type="button" data-side="right">
+          <span class="terminal" aria-hidden="true"></span>
+          <span class="node-title" data-flight="5"></span>
+        </button>
+      </section>
+
+      <div class="detail-col" id="detail-left" data-side="left" hidden>
+      <section class="node leaf" data-side="left" aria-labelledby="explanation-title" hidden>
+        <span class="terminal" aria-hidden="true"></span>
+        <h3 class="node-title" id="explanation-title" hidden>Ответ</h3>
+        <div class="reply" id="explanation"></div>
+      </section>
+      <section class="node leaf example-leaf" data-side="left" aria-labelledby="example-title" hidden>
+        <span class="terminal" aria-hidden="true"></span>
+        <span class="example-label">Пример</span>
+        <h3 class="node-title" id="example-title">Пример</h3>
+        <div class="example-material" id="example-material" hidden></div>
+        <div class="vr-demo" id="vr-demo" hidden>
+          <div class="vr-tabs" role="tablist" aria-label="Режим показа">
+            <button class="vr-tab is-active" id="vr-tab-unity" type="button" role="tab" aria-selected="true">Кадр Unity</button>
+            <button class="vr-tab" id="vr-tab-anim" type="button" role="tab" aria-selected="false">Анимация</button>
+            <button class="vr-tab" id="vr-tab-svg" type="button" role="tab" aria-selected="false">Схема</button>
+          </div>
+          <div class="vr-picture">
+            <img class="vr-render" id="vr-render" src="vr-demo-frames/step_1.png" alt="Кубик перед ладонью в Unity">
+            <img class="vr-render" id="vr-anim" src="vr-demo-frames/palm-grab-demo.webp" alt="Анимация Unity со случая за ладонью до поворота" hidden>
+            <svg class="vr-stage" id="vr-stage" viewBox="0 0 440 230" role="img" aria-label="Условные проекции зоны захвата" hidden>
+              <g class="vr-projection" data-plane="top">
+                <text class="projection-heading" x="12" y="24">Вид сверху</text>
+                <rect class="projection-frame" x="8" y="37" width="206" height="166" rx="4"/>
+                <path class="projection-axis" d="M22 124H198"/>
+                <polygon class="projection-zone"/>
+                <line class="projection-center"/>
+                <polygon class="projection-palm"/>
+                <polygon class="projection-target"/>
+                <text class="projection-label" x="12" y="220">↑ Вбок (X)</text>
+                <text class="projection-label" x="209" y="220" text-anchor="end">Вперёд →</text>
+              </g>
+              <g class="vr-projection" data-plane="side" transform="translate(220 0)">
+                <text class="projection-heading" x="12" y="24">Вид сбоку</text>
+                <rect class="projection-frame" x="8" y="37" width="206" height="166" rx="4"/>
+                <path class="projection-axis" d="M22 124H198"/>
+                <polygon class="projection-zone"/>
+                <line class="projection-center"/>
+                <polygon class="projection-palm"/>
+                <polygon class="projection-target"/>
+                <text class="projection-label" x="12" y="220">↑ Вверх (Y)</text>
+                <text class="projection-label" x="209" y="220" text-anchor="end">Вперёд →</text>
+              </g>
+            </svg>
+          </div>
+          <ul class="vr-legend" id="vr-legend" aria-label="Обозначения">
+            <li>Ладонь</li>
+            <li class="zone">Зона захвата</li>
+            <li class="cube">Кубик</li>
+          </ul>
+          <div class="vr-status">
+            <div class="vr-status-title">
+              <h4 class="vr-case-title" id="vr-case-title"></h4>
+              <span class="vr-step-num" id="vr-step-num">1 / 6</span>
+            </div>
+            <span class="vr-badge" id="vr-badge"></span>
+          </div>
+          <p class="vr-caption" id="vr-caption" aria-live="polite"></p>
+          <p class="vr-caption vr-match" id="vr-match">Проверка пройдена. Результат совпал с ожиданием.</p>
+          <div class="vr-controls">
+            <button class="vr-btn" id="vr-prev" type="button">← Предыдущий случай</button>
+            <button class="vr-btn" id="vr-next" type="button">Следующий случай →</button>
+          </div>
+        </div>
+      </section>
+      </div>
+      <div class="detail-col" id="detail-right" data-side="right" hidden>
+      <button class="node leaf return-branch" type="button" data-side="right" aria-keyshortcuts="Escape" hidden>
+        <span class="terminal" aria-hidden="true"></span>
+        <span class="node-title"><span aria-hidden="true">↩</span>К общей карте</span>
+      </button>
+      </div>
+    </section>
+
+    <nav class="toolbar" aria-label="Управление показом" hidden>
+      <div class="tool-start">
+        <button class="control" id="replay" type="button" aria-label="Повторить анимацию"><span class="control-long">Повторить анимацию</span><span class="control-short">Повторить</span></button>
+        <span class="counter" id="section-counter" aria-live="polite"></span>
+        <span class="counter" id="entry-counter" aria-live="polite" hidden></span>
+      </div>
+      <div class="tool-middle">
+        <button class="control primary step-control" id="start" type="button">Показ по шагам <span aria-hidden="true">→</span></button>
+        <button class="control step-control" id="previous" type="button" aria-keyshortcuts="ArrowLeft" hidden>← Назад</button>
+        <button class="control primary step-control" id="next" type="button" aria-keyshortcuts="ArrowRight" hidden>Дальше →</button>
+      </div>
+      <div class="tool-end">
+        <button class="control" id="fullscreen" type="button" aria-label="На весь экран"><span class="control-long">На весь экран</span><span class="control-short" aria-hidden="true">⛶</span></button>
+      </div>
+    </nav>
+  </main>
+
+  <script>
+    // Positions, labels and outcomes follow OvalGrabVisualDemo in PalmGrabDemoTests.cs.
+    const vrSteps = [
+      {
+        title: 'Кубик спереди',
+        position: ['0f', '0f', '0.07f'],
+        label: '1. Перед ладонью (z = 0.07м)',
+        selected: true,
+        caption: 'Кубик в 7 см перед ладонью, внутри зоны захвата.'
+      },
+      {
+        title: 'Кубик сзади',
+        position: ['0f', '0f', '-0.025f'],
+        label: '2. Позади ладони (z = -0.025м)',
+        selected: false,
+        caption: 'Кубик в 2,5 см позади ладони. Ладонь закрывает его на кадре, положение видно на схеме.'
+      },
+      {
+        title: 'Кубик сбоку',
+        position: ['0.075f', '0f', '0.07f'],
+        label: '3. Сбоку от овала (x = 0.075м)',
+        selected: false,
+        caption: 'Кубик в 7 см спереди со сдвигом на 7,5 см вбок. Он за боковой границей.'
+      },
+      {
+        title: 'Кубик сверху',
+        position: ['0f', '0.10f', '0.07f'],
+        label: '4. Выше овала (y = 0.10м)',
+        selected: false,
+        caption: 'Кубик в 7 см спереди и на 10 см выше ладони. Он выше зоны захвата.'
+      },
+      {
+        title: 'Кубик слишком далеко',
+        position: ['0f', '0f', '0.155f'],
+        label: '5. Дальше глубины зоны (z = 0.155м)',
+        selected: false,
+        caption: 'До кубика 15,5 см. Глубина зоны захвата составляет 13,5 см.'
+      },
+      {
+        title: 'Поворот ладони',
+        position: ['0f', '0f', '0.07f'],
+        rotation: ['25f', '60f', '35f'],
+        label: '6. Поворот руки (25°, 60°, 35°)',
+        selected: true,
+        caption: 'Ладонь повёрнута на 25°, 60°, 35° по осям. Зона повернулась вместе с ней, и кубик в 7 см остался внутри.'
+      }
+    ];
+
+    const lessonExamples = {
+      match: '<p class="lesson-caption">После добавления одного товара</p>' +
+        '<div class="result-grid"><div class="result-tile"><span class="small">Ожидали</span><b>500 ₽</b></div>' +
+        '<div class="result-tile"><span class="small">Получили</span><b>500 ₽</b></div></div>',
+      repeat: '<div class="result-grid"><div class="result-tile"><span class="small">До правки скидок</span><b>500 ₽</b></div>' +
+        '<div class="result-tile is-mismatch"><span class="small">После правки</span><b>450 ₽</b></div></div>' +
+        '<ul class="decision-flow"><li>Тот же тест всё ещё ждёт 500 ₽ и замечает расхождение.</li></ul>',
+      roles: '<div class="role-transfer">' +
+        '<p><b>Человек</b>Задаёт два товара по 500 ₽ и ожидаемую сумму.</p>' +
+        '<p class="role-condition"><span aria-hidden="true">↓</span><span>Передаёт тесту условие<strong>Итог 1&nbsp;000&nbsp;₽</strong></span></p>' +
+        '<p><b>Автотест</b>Кладёт оба товара в корзину и сверяет сумму с условием.</p></div>',
+      candidate: '<figure class="cart-fixture">' +
+        '<table><caption>Фикстура – одна корзина для теста</caption><tbody>' +
+        '<tr><td>Товар А</td><td>500 ₽</td></tr><tr><td>Товар Б</td><td>500 ₽</td></tr></tbody></table>' +
+        '<p class="fixture-repeat"><span aria-hidden="true">↓</span>Один набор в каждом запуске</p>' +
+        '<div class="fixture-runs"><span>Первый запуск</span><span>Повторный запуск</span></div>' +
+        '<figcaption class="fixture-check">В обоих сверяем итог с <b>1 000 ₽</b></figcaption></figure>',
+      failure: '<div class="result-grid"><div class="result-tile"><span class="small">Ожидали</span><b>500 ₽</b></div>' +
+        '<div class="result-tile is-mismatch"><span class="small">Получили</span><b>450 ₽</b></div></div>' +
+        '<ol class="failure-path"><li>Выясняем, должна ли действовать скидка.</li>' +
+        '<li>Исправляем расчёт или данные теста.</li><li>Снова запускаем тот же тест.</li></ol>'
+    };
+
+    const sections = [
+      {
+        shortTitle: 'Понятие',
+        title: ['Автоматизированное', 'тестирование'],
+        entries: [
+          {
+            title: 'Что это?',
+            explanation: 'Программа сама выполняет заданную проверку и сравнивает результат с ожидаемым.',
+            exampleTitle: 'Сверка суммы корзины', example: 'match'
+          },
+          {
+            title: 'Зачем нужно?',
+            explanation: 'Чтобы быстро и одинаково повторять проверки и замечать поломки после изменений.',
+            exampleTitle: 'Один тест до и после правки', example: 'repeat'
+          },
+          {
+            title: 'Как работает автотест?',
+            explanation: 'Подготовить условия и данные → выполнить действие → сравнить результат с ожидаемым → записать итог.',
+            explanationTitle: 'Четыре шага на примере корзины',
+            flow: ['Пустая корзина и товар за 500 ₽.', 'Добавить товар в корзину.', 'Сверить итог с 500 ₽.', 'Зафиксировать, что проверка пройдена.']
+          },
+          {
+            title: 'Что делает человек?',
+            explanation: 'Выбирает, что проверять, задаёт сценарий и ожидаемый результат, пишет или настраивает автотест.',
+            exampleTitle: 'Как условие попадает в тест', example: 'roles'
+          },
+          {
+            title: 'Какие проверки стоит автоматизировать?',
+            explanation: 'Часто повторяемые проверки с понятными шагами и результатом, который можно проверить автоматически.',
+            exampleTitle: 'Проверка суммы корзины', example: 'candidate'
+          },
+          {
+            title: 'Что делать, если автотест не прошёл?',
+            explanation: 'Найти шаг со сбоем → выяснить причину → устранить её и повторить проверку.',
+            exampleTitle: 'Сбой при расчёте суммы', example: 'failure'
+          }
+        ]
+      },
+      {
+        shortTitle: 'Инструменты',
+        title: ['Инструменты', 'автотестирования'],
+        context: ['Корзина с двумя товарами по 500 ₽', 'Ожидаем 1\u00a0000\u00a0₽'],
+        entries: [],
+        board: {
+          left: [
+            {
+              title: 'Функция',
+              flow: { label: 'Вызов', input: '<code>итог(2,500)</code>', outputs: [['Возвращает', '1&nbsp;000&nbsp;₽']] },
+              tools: 'pytest, JUnit'
+            },
+            {
+              title: 'HTTP-ответ',
+              flow: { label: 'Запрос', input: '<code>GET /cart</code>', outputs: [['Статус', '200'], ['Поле total', '1&nbsp;000&nbsp;₽']] },
+              tools: 'Postman, REST Assured'
+            },
+            {
+              title: 'Действие в браузере',
+              flow: { label: 'Клики', input: '<strong>2 × «Купить»</strong>', outputs: [['На экране', '1&nbsp;000&nbsp;₽']] },
+              tools: 'Playwright, Selenium'
+            }
+          ],
+          right: [
+            {
+              title: 'Поведение под нагрузкой',
+              diagram: '<figure class="request-study">' +
+                '<div class="request-rate"><span>Реже</span><span class="request-dots" style="--interval: 32px" aria-hidden="true"></span></div>' +
+                '<div class="request-rate"><span>Чаще</span><span class="request-dots" style="--interval: 15px" aria-hidden="true"></span></div>' +
+                '<figcaption>С ростом частоты сравниваем <strong>время ответа</strong> и <strong>долю ошибок</strong>.</figcaption></figure>',
+              tools: 'k6, JMeter'
+            },
+            {
+              title: 'Жест на телефоне',
+              sample: '<strong>Свайп влево</strong> → открылась следующая карточка товара.',
+              tools: 'Appium, Espresso'
+            },
+            {
+              title: 'Как выбрать уровень',
+              text: 'Логику проверяем на уровне функций, обмен с сервером – через API, ключевые действия пользователя – через интерфейс.'
+            }
+          ]
+        }
+      },
+      {
+        shortTitle: 'AR / VR',
+        title: ['Тестирование', 'в AR и VR'],
+        board: {
+          left: [
+            {
+              title: 'В виртуальной сцене',
+              sample: 'Задаём положение руки и предмета → проверяем выбор цели, столкновения и реакцию сцены.'
+            },
+            {
+              title: 'На устройстве',
+              diagram: '<figure class="ar-anchoring">' +
+                '<div class="ar-views">' +
+                '<div class="ar-view"><span class="ar-surface" aria-hidden="true"><span class="ar-table"></span><span class="ar-object"></span></span>Камера слева</div>' +
+                '<span class="ar-move" aria-hidden="true">→</span>' +
+                '<div class="ar-view other-angle"><span class="ar-surface" aria-hidden="true"><span class="ar-table"></span><span class="ar-object"></span></span>Камера справа</div></div>' +
+                '<figcaption>В AR камера меняет ракурс, кубик остаётся на столе.</figcaption></figure>',
+              text: 'В VR на шлеме проверяем трекинг и управление.'
+            },
+            {
+              title: 'Среды и симуляторы',
+              checklist: [
+                '<strong>Unity AR Foundation.</strong> Обнаружение плоскостей в сцене редактора.',
+                '<strong>Unreal.</strong> Сценарии уровня. Gauntlet запускает их в редакторе и сборке.',
+                '<strong>WebXR.</strong> Эмуляция поз шлема и ввода контроллеров в браузере.'
+              ]
+            }
+          ],
+          right: [
+            {
+              title: 'Автотест из «Галактического шефа»',
+              text: 'Виртуальная ладонь выбирает кубик внутри зоны. Проверим, что происходит при смене положения кубика.',
+              img: 'vr-demo-frames/step_1.png',
+              alt: 'Кубик внутри зоны перед ладонью выбран, кадр Unity',
+              action: 'Открыть шесть проверок →',
+              ctaEntry: 0
+            }
+          ]
+        },
+        entries: [
+          {
+            title: 'Проверка захвата ладони',
+            explanationTitle: 'Код текущего случая',
+            explanation: 'Тест ставит кубик в заданную точку и сверяет, выбран ли он. Затем сохраняет кадр.',
+            exampleTitle: 'Положение кубика',
+            vrDemo: true
+          }
+        ]
+      },
+      {
+        shortTitle: 'Тестирование ИИ',
+        title: ['Тестирование', 'приложений с ИИ'],
+        context: ['Правило учебного магазина', '14 дней на возврат'],
+        entries: [],
+        board: {
+          left: [
+            {
+              title: 'Вопрос к модели',
+              sample: '<strong>«За сколько дней можно вернуть товар?»</strong>'
+            },
+            {
+              title: 'Два допустимых ответа',
+              passages: ['«У вас есть <strong>14 дней</strong> на возврат».', '«На возврат даётся <strong>две недели</strong>».'],
+              equivalence: '14 дней = 2 недели'
+            }
+          ],
+          right: [
+            {
+              title: 'Проверяем ответ модели',
+              diagram: '<figure class="answer-reject"><blockquote>«На возврат даётся <b>30 дней</b>».</blockquote>' +
+                '<figcaption><strong>Отклоняем.</strong> 30 дней превышают учебный срок в 14 дней.</figcaption></figure>',
+              text: 'Кроме срока, сверяем условия возврата с теми, что указаны в правилах.'
+            },
+            {
+              title: 'Используем ИИ в тестах',
+              text: 'ИИ предлагает другие формулировки вопроса и пограничные случаи. Тестировщик задаёт ожидаемый результат и проверяет предложенные случаи.'
+            }
+          ]
+        }
+      }
+    ];
+
+    const map = document.querySelector('.map');
+    const center = document.querySelector('.center');
+    const centerCopy = center.querySelector('.center-copy');
+    const root = document.querySelector('#root-title');
+    const sectionContext = document.querySelector('.section-context');
+    const focus = document.querySelector('.focus-title');
+    const focusLabel = focus.querySelector('.focus-label');
+    const boardLeft = document.querySelector('#board-left');
+    const boardRight = document.querySelector('#board-right');
+    const detailLeft = document.querySelector('#detail-left');
+    const detailRight = document.querySelector('#detail-right');
+    const prevSectionBtn = document.querySelector('#prev-section');
+    const nextSectionBtn = document.querySelector('#next-section');
+    const canvas = document.querySelector('.connections');
+    const pen = canvas.getContext('2d');
+    const questions = [...document.querySelectorAll('.question')];
+    const questionGroups = [...document.querySelectorAll('.question-group')];
+    const leaves = [...document.querySelectorAll('.leaf')];
+    const explanationTitle = document.querySelector('#explanation-title');
+    const explanation = document.querySelector('#explanation');
+    const exampleLeaf = document.querySelector('#example-title').closest('.leaf');
+    const exampleTitle = document.querySelector('#example-title');
+    const exampleMaterial = document.querySelector('#example-material');
+    const vrDemo = document.querySelector('#vr-demo');
+    const vrTabSvg = document.querySelector('#vr-tab-svg');
+    const vrTabUnity = document.querySelector('#vr-tab-unity');
+    const vrTabAnim = document.querySelector('#vr-tab-anim');
+    const vrRender = document.querySelector('#vr-render');
+    const vrAnim = document.querySelector('#vr-anim');
+    const vrStage = document.querySelector('#vr-stage');
+    const vrProjections = [...vrStage.querySelectorAll('.vr-projection')];
+    const vrStatus = document.querySelector('.vr-status');
+    const vrControls = document.querySelector('.vr-controls');
+    const vrLegend = document.querySelector('#vr-legend');
+    const vrBadge = document.querySelector('#vr-badge');
+    const vrCaseTitle = document.querySelector('#vr-case-title');
+    const vrStepNum = document.querySelector('#vr-step-num');
+    const vrCaption = document.querySelector('#vr-caption');
+    const vrMatch = document.querySelector('#vr-match');
+    const vrPrev = document.querySelector('#vr-prev');
+    const vrNext = document.querySelector('#vr-next');
+    const back = document.querySelector('.return-branch');
+    const toolbar = document.querySelector('.toolbar');
+    const sectionCounter = document.querySelector('#section-counter');
+    const entryCounter = document.querySelector('#entry-counter');
+    const replay = document.querySelector('#replay');
+    const start = document.querySelector('#start');
+    const previous = document.querySelector('#previous');
+    const next = document.querySelector('#next');
+    const fullscreen = document.querySelector('#fullscreen');
+    const compact = matchMedia('(max-width: 860px)');
+    const rootStyle = getComputedStyle(document.documentElement);
+    const blue = rootStyle.getPropertyValue('--blue').trim();
+    const wire = rootStyle.getPropertyValue('--wire').trim();
+    const stagger = 74;
+
+    let sectionIndex = 0;
+    let current = -1;
+    let vrStep = 0;
+    let vrMode = 'unity';
+    let hovered;
+    let fromStart = false;
+    let introAt = -Infinity;
+    let frame = 0;
+    let area;
+    let paths = [];
+    let topicStems = [];
+    let spine;
+    let endTravel = null;
+    let pendingAction = null;
+
+    function boxCorners([x, y, z], [halfX, halfY, halfZ]) {
+      return [-halfX, halfX].flatMap(dx => [-halfY, halfY].flatMap(dy => [-halfZ, halfZ].map(dz => [x + dx, y + dy, z + dz])));
+    }
+
+    function projectedOutline(points) {
+      const sorted = [...points].sort(([ax, ay], [bx, by]) => ax - bx || ay - by);
+      const turn = ([ax, ay], [bx, by], [cx, cy]) => (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+      const edge = ordered => {
+        const hull = [];
+        for (const point of ordered) {
+          while (hull.length >= 2 && turn(hull.at(-2), hull.at(-1), point) <= 0) hull.pop();
+          hull.push(point);
+        }
+        return hull.slice(0, -1);
+      };
+      return [...edge(sorted), ...edge(sorted.reverse())].map(point => point.join(',')).join(' ');
+    }
+
+    function renderVrProjections(step) {
+      const target = step.position.map(Number.parseFloat);
+      // Dimensions from PalmInteractionCaster and the demo's 2.5 cm cube.
+      const depth = 0.135;
+      const ring = Array.from({ length: 32 }, (_, i) => {
+        const angle = i * 2 * Math.PI / 32;
+        return [0.055 * Math.cos(angle), 0.08 * Math.sin(angle)];
+      });
+      const zone = [0, depth].flatMap(z => ring.map(([x, y]) => [x, y, z]));
+      const palm = boxCorners([0, 0, -0.009], [0.035, 0.06, 0.009]);
+      const cube = boxCorners(target, [0.0125, 0.0125, 0.0125]);
+      const radians = (step.rotation || ['0', '0', '0']).map(angle => Number.parseFloat(angle) * Math.PI / 180);
+      const [sx, sy, sz] = radians.map(Math.sin);
+      const [cx, cy, cz] = radians.map(Math.cos);
+      const scale = step.rotation ? 560 : 750;
+      const worldPoint = ([x, y, z]) => {
+        // Unity applies Quaternion.Euler about Z, then X, then Y.
+        const afterZx = x * cz - y * sz;
+        const afterZy = x * sz + y * cz;
+        const afterXy = afterZy * cx - z * sx;
+        const afterXz = afterZy * sx + z * cx;
+        return [afterZx * cy + afterXz * sy, afterXy, -afterZx * sy + afterXz * cy];
+      };
+
+      for (const panel of vrProjections) {
+        const axis = panel.dataset.plane === 'top' ? 0 : 1;
+        const project = point => {
+          const world = worldPoint(point);
+          return [56 + world[2] * scale, 124 - world[axis] * scale];
+        };
+        panel.classList.toggle('is-relevant', target[axis] !== 0);
+        panel.querySelector('.projection-zone').setAttribute('points', projectedOutline(zone.map(project)));
+        panel.querySelector('.projection-palm').setAttribute('points', projectedOutline(palm.map(project)));
+        panel.querySelector('.projection-target').setAttribute('points', projectedOutline(cube.map(project)));
+        const [startX, startY] = project([0, 0, 0]);
+        const [endX, endY] = project([0, 0, depth]);
+        const centerLine = panel.querySelector('.projection-center');
+        centerLine.setAttribute('x1', startX);
+        centerLine.setAttribute('y1', startY);
+        centerLine.setAttribute('x2', endX);
+        centerLine.setAttribute('y2', endY);
+      }
+    }
+
+    function renderVrStep() {
+      const step = vrSteps[vrStep];
+      renderVrProjections(step);
+      vrDemo.dataset.selected = String(step.selected);
+      vrCaseTitle.textContent = step.title;
+      vrBadge.textContent = step.selected ? 'Цель выбрана' : 'Цель не выбрана';
+      vrBadge.className = 'vr-badge ' + (step.selected ? 'ok' : 'rejected');
+      vrStepNum.textContent = (vrStep + 1) + ' / ' + vrSteps.length;
+      if (vrMode !== 'anim') {
+        vrCaption.textContent = vrMode === 'svg' && vrStep === 1
+          ? 'Кубик в 2,5 см позади ладони. Зона захвата начинается у ладони и направлена вперёд.'
+          : step.caption;
+        vrMatch.textContent = step.selected
+          ? 'Проверка пройдена. Тест ожидал выбор цели.'
+          : 'Проверка пройдена. Тест ожидал отклонение.';
+      }
+      const framePath = 'vr-demo-frames/step_' + (vrStep + 1) + '.png';
+      if (vrRender.getAttribute('src') !== framePath) vrRender.src = framePath;
+      vrRender.alt = step.title + '. ' + vrBadge.textContent + '.';
+      vrStage.setAttribute('aria-label', 'Две условные проекции, сверху и сбоку. ' + vrRender.alt);
+      vrPrev.disabled = vrStep === 0;
+      vrNext.disabled = vrStep === vrSteps.length - 1;
+      explanation.querySelectorAll('.code-line').forEach((line, i) => {
+        const selected = vrMode !== 'anim' && i === vrStep;
+        line.classList.toggle('is-active', selected);
+        line.setAttribute('aria-pressed', String(selected));
+      });
+      const activeCode = explanation.querySelector('.code-active');
+      if (activeCode) {
+        const caseCode = [
+          'target.transform.localPosition = new Vector3(' + step.position.join(', ') + ');',
+          'VerifyAndCapture(' + (vrStep + 1) + ', ' + (step.selected ? 'target' : 'null') + ', "' + step.label + '");'
+        ];
+        if (step.rotation) caseCode.unshift('world.transform.rotation = Quaternion.Euler(' + step.rotation.join(', ') + ');');
+        activeCode.textContent = vrMode === 'anim'
+          ? 'caster.TryGetColliderTargets(\n    manager, targets);\nAssert.AreEqual(\n    expected == null ? 0 : 1,\n    targets.Count, label);'
+          : caseCode.join('\n');
+      }
+    }
+
+    function setVrMode(mode) {
+      vrMode = mode;
+      vrDemo.dataset.mode = mode;
+      const isUnity = mode === 'unity';
+      const isAnim = mode === 'anim';
+      const isSvg = mode === 'svg';
+      vrRender.hidden = !isUnity;
+      vrAnim.hidden = !isAnim;
+      vrStage.toggleAttribute('hidden', !isSvg);
+      vrLegend.hidden = isAnim;
+      vrStatus.hidden = isAnim;
+      vrMatch.hidden = isAnim;
+      vrControls.hidden = isAnim;
+      explanationTitle.textContent = isAnim ? 'Что сверяет тест' : 'Код текущего случая';
+      const caption = 'Анимация – от кубика за ладонью до поворота. Зелёный кубик выбран, красный отклонён.';
+      if (isAnim) vrCaption.textContent = caption;
+      const tabs = [[vrTabUnity, isUnity], [vrTabAnim, isAnim], [vrTabSvg, isSvg]];
+      tabs.forEach(([tab, selected]) => {
+        tab.classList.toggle('is-active', selected);
+        tab.setAttribute('aria-selected', String(selected));
+        tab.tabIndex = selected ? 0 : -1;
+      });
+      renderVrStep();
+    }
+
+    function selectVrStep(index) {
+      if (index < 0 || index >= vrSteps.length) return;
+      vrStep = index;
+      if (vrMode === 'anim') setVrMode('svg');
+      else renderVrStep();
+    }
+
+    function renderToolFlow(flow) {
+      const outputs = flow.outputs.map(([label, value]) =>
+        '<span><span class="tool-caption">' + label + '</span><strong>' + value + '</strong></span>'
+      );
+      return '<div class="tool-flow"><div class="tool-input"><span class="tool-caption">' + flow.label + '</span>' + flow.input +
+        '</div><span class="tool-arrow">→</span><div class="tool-values">' + outputs.join('') + '</div></div>';
+    }
+
+    function renderBoardCards(container, cards) {
+      container.textContent = '';
+      for (const c of cards) {
+        const terminal = '<span class="terminal" aria-hidden="true"></span>';
+        if (c.ctaEntry !== undefined) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'board-cta';
+          btn.dataset.side = container.dataset.side;
+          btn.innerHTML = terminal +
+            '<h3 class="board-card-title">' + c.title + '</h3>' +
+            '<p>' + c.text + '</p>' +
+            '<img src="' + c.img + '" alt="' + c.alt + '">' +
+            '<span class="board-cta-action">' + c.action + '</span>';
+          btn.addEventListener('click', () => { fromStart = false; changeView(c.ctaEntry); });
+          container.append(btn);
+        } else {
+          const card = document.createElement('article');
+          card.className = 'board-card';
+          card.dataset.side = container.dataset.side;
+          card.innerHTML = terminal +
+            '<h3 class="board-card-title">' + c.title + '</h3>' +
+            (c.flow ? renderToolFlow(c.flow) : '') +
+            (c.sample ? '<p class="sample">' + c.sample + '</p>' : '') +
+            (c.diagram || '') +
+            (c.text ? '<p>' + c.text + '</p>' : '') +
+            (c.tools ? '<p class="tool-names">' + c.tools + '</p>' : '') +
+            (c.passages ? c.passages.map(p => '<p class="answer-excerpt">' + p + '</p>').join('') : '') +
+            (c.equivalence ? '<p class="answer-equivalence">' + c.equivalence + '</p>' : '') +
+            (c.checklist ? '<ul class="content-list"><li>' + c.checklist.join('</li><li>') + '</li></ul>' : '');
+          container.append(card);
+        }
+      }
+    }
+
+    function renderSectionOverview() {
+      const sec = sections[sectionIndex];
+      root.textContent = '';
+      root.append(document.createTextNode(sec.title[0] + ' '));
+      const span = document.createElement('span');
+      span.textContent = sec.title[1];
+      root.append(span);
+
+      const isBoard = Boolean(sec.board);
+      map.classList.toggle('is-board', isBoard);
+      map.classList.toggle('is-topic-overview', !isBoard);
+      questionGroups.forEach(group => { group.hidden = isBoard; });
+      questions.forEach((button, i) => {
+        if (!isBoard) button.querySelector('.node-title').textContent = sec.entries[i].title;
+      });
+      sectionContext.hidden = !sec.context;
+      if (sec.context) {
+        const [label, value] = sectionContext.children;
+        [label.textContent, value.textContent] = sec.context;
+      }
+      boardLeft.hidden = !isBoard;
+      boardRight.hidden = !isBoard;
+      if (isBoard) {
+        renderBoardCards(boardLeft, sec.board.left);
+        renderBoardCards(boardRight, sec.board.right);
+      }
+
+      const hasPrev = sectionIndex > 0;
+      const hasNext = sectionIndex < sections.length - 1;
+      prevSectionBtn.hidden = !hasPrev;
+      nextSectionBtn.hidden = !hasNext;
+      if (hasPrev) {
+        const label = sections[sectionIndex - 1].shortTitle;
+        prevSectionBtn.querySelector('.section-nav-label').textContent = label;
+        prevSectionBtn.setAttribute('aria-label', 'Предыдущий раздел – ' + label);
+      }
+      if (hasNext) {
+        const label = sections[sectionIndex + 1].shortTitle;
+        nextSectionBtn.querySelector('.section-nav-label').textContent = label;
+        nextSectionBtn.setAttribute('aria-label', 'Следующий раздел – ' + label);
+      }
+      sectionCounter.textContent = 'Блок ' + (sectionIndex + 1) + ' / ' + sections.length;
+    }
+
+    function measure() {
+      if (!pen) return;
+      const bounds = canvas.getBoundingClientRect();
+      const boundsCenter = center.getBoundingClientRect();
+      const heading = (current < 0 ? root : focus).getBoundingClientRect();
+      const centerY = (heading.top + heading.bottom) / 2 - bounds.top;
+      const vertical = compact.matches;
+      const board = current < 0 && sections[sectionIndex].board;
+      const topicOverview = current < 0 && !board;
+      const grouped = topicOverview && !vertical;
+      const shown = board ? [...boardLeft.children, ...boardRight.children] : current < 0 ? questions : leaves.filter(node => !node.hidden);
+      const sideNodes = side => shown.filter(node => node.dataset.side === side);
+      const left = sideNodes('left');
+      const right = sideNodes('right');
+      const railHeight = grouped ? 8 : (Math.max(left.length, right.length) - 1) * 15 + 8;
+      center.style.setProperty('--wire-top', (centerY + bounds.top - boundsCenter.top - railHeight / 2) + 'px');
+      center.style.setProperty('--wire-height', railHeight + 'px');
+      const spineX = boundsCenter.left - bounds.left - 13;
+      const ratio = devicePixelRatio || 1;
+      area = bounds;
+      canvas.width = Math.max(1, Math.round(bounds.width * ratio));
+      canvas.height = Math.max(1, Math.round(bounds.height * ratio));
+      pen.setTransform(ratio, 0, 0, ratio, 0, 0);
+
+      topicStems = grouped ? questionGroups.map(group => {
+        const box = group.getBoundingClientRect();
+        const side = group.dataset.side;
+        const isLeft = side === 'left';
+        const startX = (isLeft ? boundsCenter.left + .5 : boundsCenter.right - .5) - bounds.left;
+        const terminalX = (isLeft ? box.right : box.left) - bounds.left;
+        const x = startX + (terminalX - startX) * .44;
+        return { side, startX, x, y: centerY };
+      }) : [];
+      paths = shown.map(node => {
+        const terminal = node.querySelector('.terminal').getBoundingClientRect();
+        const x = (terminal.left + terminal.right) / 2 - bounds.left;
+        const y = (terminal.top + terminal.bottom) / 2 - bounds.top;
+        const isLeft = node.dataset.side === 'left';
+        const edge = isLeft ? boundsCenter.left + .5 : boundsCenter.right - .5;
+        const group = isLeft ? left : right;
+        const port = group.indexOf(node) - (group.length - 1) / 2;
+        const stem = grouped ? topicStems[isLeft ? 0 : 1] : null;
+        const fromX = vertical ? spineX : (stem?.x ?? edge - bounds.left);
+        const fromY = vertical ? y : (stem?.y ?? centerY + port * 15);
+        const length = Math.abs(x - fromX) + Math.abs(y - fromY) + 2;
+        return { node, x, y, fromX, fromY, length, topicOverview };
+      });
+
+      spine = null;
+      if (vertical) {
+        const underlineWidth = Number.parseFloat(getComputedStyle(centerCopy, '::after').width);
+        const underlineOffset = current < 0 ? 0 : (boundsCenter.width - underlineWidth) / 2;
+        spine = {
+          x: spineX,
+          startX: boundsCenter.left - bounds.left + underlineOffset,
+          y: boundsCenter.bottom - bounds.top - 20.5,
+          end: Math.max(...paths.map(path => path.y))
+        };
+      }
+      scheduleDraw();
+    }
+
+    function scheduleDraw() {
+      if (pen && !frame) frame = requestAnimationFrame(draw);
+    }
+
+    function trace(length, progress) {
+      pen.setLineDash(progress < 1 ? [length, length] : []);
+      pen.lineDashOffset = length * (1 - progress);
+    }
+
+    function progressSince(now, startTime, length) {
+      return Math.max(0, Math.min(1, (now - startTime) / length));
+    }
+
+    function draw(now) {
+      frame = 0;
+      if (!area) return;
+      pen.clearRect(0, 0, area.width, area.height);
+      pen.lineJoin = 'round';
+      let moving = false;
+
+      if (spine) {
+        const progress = progressSince(now, introAt, 660);
+        moving = progress < 1;
+        const topicOverview = paths[0]?.topicOverview;
+        pen.strokeStyle = topicOverview ? blue + 'c0' : current < 0 ? wire : blue + '9c';
+        pen.lineWidth = topicOverview ? 1.4 : 1;
+        trace(spine.end - spine.y + spine.startX - spine.x, progress);
+        pen.beginPath();
+        pen.moveTo(spine.startX, spine.y);
+        pen.lineTo(spine.x, spine.y);
+        pen.lineTo(spine.x, spine.end);
+        pen.stroke();
+      }
+
+      for (const { side, startX, x, y } of topicStems) {
+        const progress = progressSince(now, introAt, 240);
+        moving ||= progress < 1;
+        if (progress === 0) continue;
+        pen.strokeStyle = blue;
+        pen.lineWidth = hovered?.dataset.side === side ? 3 : 2;
+        trace(Math.abs(x - startX), progress);
+        pen.beginPath();
+        pen.moveTo(startX, y);
+        pen.lineTo(x, y);
+        pen.stroke();
+        if (progress === 1) {
+          pen.fillStyle = blue;
+          pen.beginPath();
+          pen.arc(x, y, 2.5, 0, 2 * Math.PI);
+          pen.fill();
+        }
+      }
+
+      for (const [index, path] of paths.entries()) {
+        const { node, x, y, fromX, fromY, length, topicOverview } = path;
+        const progress = progressSince(now, introAt + (topicStems.length ? 110 : 0) + index * stagger, 480);
+        moving ||= progress < 1;
+        if (progress === 0) continue;
+
+        const highlighted = node === hovered;
+        pen.strokeStyle = highlighted ? blue : topicOverview ? blue + 'ab' : current < 0 ? wire : blue + '9c';
+        pen.lineWidth = highlighted ? 2.4 : topicOverview ? 1.45 : 1;
+        trace(length, 1 - (1 - progress) ** 2);
+        pen.beginPath();
+        pen.moveTo(fromX, fromY);
+        const gap = x - fromX;
+        pen.bezierCurveTo(fromX + gap * .57, fromY, x - gap * .57, y, x, y);
+        pen.stroke();
+      }
+      if (moving) scheduleDraw();
+    }
+
+    function labelFrame(node) {
+      const rect = node.getBoundingClientRect();
+      const style = getComputedStyle(node);
+      return {
+        rect,
+        text: node.textContent,
+        font: style.font,
+        size: Number.parseFloat(style.fontSize),
+        spacing: style.letterSpacing,
+        color: style.color,
+        align: style.textAlign
+      };
+    }
+
+    function makeLabel(frameData) {
+      const label = document.createElement('span');
+      label.className = 'flight-label';
+      label.setAttribute('aria-hidden', 'true');
+      label.textContent = frameData.text;
+      const { left, top, width } = frameData.rect;
+      Object.assign(label.style, {
+        left: left + 'px',
+        top: top + 'px',
+        width: width + 'px',
+        font: frameData.font,
+        letterSpacing: frameData.spacing,
+        color: frameData.color,
+        textAlign: frameData.align
+      });
+      return label;
+    }
+
+    function snapshot(sharedLabel) {
+      const old = map.cloneNode(true);
+      const bounds = map.getBoundingClientRect();
+      old.classList.remove('is-intro', 'is-traveling');
+      old.classList.add('map-ghost');
+      old.inert = true;
+      old.setAttribute('aria-hidden', 'true');
+      old.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
+      if (sharedLabel) {
+        old.querySelector('[data-flight="' + sharedLabel.dataset.flight + '"]').style.visibility = 'hidden';
+      }
+      Object.assign(old.style, {
+        left: bounds.left + 'px',
+        top: bounds.top + 'px',
+        width: bounds.width + 'px',
+        height: bounds.height + 'px'
+      });
+      const oldCanvas = old.querySelector('canvas');
+      if (pen && canvas.width && canvas.height) oldCanvas.getContext('2d').drawImage(canvas, 0, 0);
+      return { element: old, bounds };
+    }
+
+    function transform(x, y, scale) {
+      return 'translate(' + x + 'px,' + y + 'px) scale(' + scale + ')';
+    }
+
+    function setOrigin(layer, rect) {
+      const { left, top } = layer.bounds;
+      layer.element.style.transformOrigin = (rect.left - left) + 'px ' + (rect.top - top) + 'px';
+    }
+
+    function travel(outgoing, incoming, source, destination, direction, axis, onArrival) {
+      const frame = document.createElement('div');
+      frame.className = 'camera-frame';
+      frame.setAttribute('aria-hidden', 'true');
+      const top = Math.max(0, Math.min(outgoing.bounds.top, incoming.bounds.top) + 1);
+      const right = Math.max(0, innerWidth - Math.max(outgoing.bounds.right, incoming.bounds.right));
+      const bottom = Math.max(0, innerHeight - Math.max(outgoing.bounds.bottom, incoming.bounds.bottom));
+      const left = Math.max(0, Math.min(outgoing.bounds.left, incoming.bounds.left));
+      frame.style.clipPath = 'inset(' + [top, right, bottom, left].map(edge => edge + 'px').join(' ') + ')';
+      const overviewTransition = Boolean(source);
+      const duration = overviewTransition ? 920 : 690;
+      const timing = { duration, fill: 'both', easing: 'cubic-bezier(.38,.04,.22,1)' };
+      frame.append(outgoing.element, incoming.element);
+      map.classList.add('is-traveling');
+      document.body.append(frame);
+
+      let arrive;
+      let depart;
+      const animations = [];
+
+      if (overviewTransition) {
+        const dx = destination.rect.left - source.rect.left;
+        const dy = destination.rect.top - source.rect.top;
+        const scale = destination.size / source.size;
+        setOrigin(outgoing, source.rect);
+        setOrigin(incoming, destination.rect);
+        arrive = transform(-dx, -dy, 1 / scale);
+        depart = transform(dx, dy, scale);
+
+        const label = makeLabel(destination);
+        frame.append(label);
+        animations.push(label.animate([
+          {
+            transform: arrive,
+            width: source.rect.width * scale + 'px',
+            letterSpacing: Number.parseFloat(source.spacing) * scale + 'px',
+            color: source.color,
+            textAlign: source.align
+          },
+          {
+            transform: 'none',
+            width: destination.rect.width + 'px',
+            letterSpacing: destination.spacing,
+            color: destination.color,
+            textAlign: destination.align
+          }
+        ], timing));
+      } else {
+        const distance = (compact.matches ? 70 : 138) * direction;
+        const dx = axis === 'y' ? 0 : distance;
+        const dy = axis === 'y' ? distance : 0;
+        arrive = transform(dx, dy, 1.035);
+        depart = transform(-dx, -dy, .965);
+      }
+
+      const movement = incoming.element.animate([
+        { transform: arrive }, { transform: 'none' }
+      ], timing);
+      animations.push(
+        movement,
+        outgoing.element.animate([{ transform: 'none' }, { transform: depart }], timing),
+        outgoing.element.animate([
+          { opacity: 1 }, { opacity: 1, offset: .16 }, { opacity: .48, offset: .49 }, { opacity: 0, offset: .78 }, { opacity: 0 }
+        ], { duration, fill: 'both' }),
+        incoming.element.animate([
+          { opacity: 0 }, { opacity: 0, offset: .23 }, { opacity: .5, offset: .51 }, { opacity: 1, offset: .86 }, { opacity: 1 }
+        ], { duration, fill: 'both' })
+      );
+
+      const cleanup = () => {
+        animations.forEach(animation => animation.cancel());
+        frame.remove();
+        map.classList.remove('is-traveling');
+        endTravel = null;
+      };
+      endTravel = cleanup;
+      movement.finished.then(() => {
+        if (endTravel !== cleanup) return;
+        cleanup();
+        onArrival();
+      }, () => {});
+    }
+
+    function setControls() {
+      const presenting = current >= 0;
+      const isBoard = Boolean(sections[sectionIndex].board);
+      const showingQuestion = presenting && !isBoard;
+      const canStart = !presenting && !isBoard;
+      const total = sections[sectionIndex].entries.length;
+      replay.hidden = !canStart;
+      start.hidden = !canStart;
+      sectionCounter.hidden = showingQuestion;
+      previous.hidden = !showingQuestion;
+      next.hidden = !showingQuestion;
+      entryCounter.hidden = !showingQuestion;
+      previous.disabled = current === 0;
+      next.textContent = current === total - 1 ? 'Завершить показ' : 'Дальше →';
+      entryCounter.textContent = showingQuestion ? 'Вопрос ' + (current + 1) + ' / ' + total : '';
+    }
+
+    function renderEntry(entry) {
+      focusLabel.textContent = entry.title;
+      explanationTitle.textContent = entry.explanationTitle || 'Ответ';
+      explanationTitle.hidden = !entry.explanationTitle;
+      exampleTitle.textContent = entry.exampleTitle || 'Пример';
+
+      const steps = entry.explanation.split(' → ');
+      if (steps.length === 1) {
+        explanation.textContent = entry.explanation;
+      } else {
+        const list = document.createElement('ol');
+        if (entry.flow) list.className = 'lesson-flow';
+        for (const [index, step] of steps.entries()) {
+          const item = document.createElement('li');
+          if (entry.flow) {
+            const action = document.createElement('b');
+            action.textContent = step[0].toUpperCase() + step.slice(1).replace(/\.$/, '');
+            const example = document.createElement('small');
+            example.textContent = entry.flow[index];
+            item.append(action, example);
+          } else {
+            item.textContent = step;
+          }
+          list.append(item);
+        }
+        explanation.replaceChildren(list);
+      }
+
+      const isVr = Boolean(entry.vrDemo);
+      map.classList.toggle('is-vr', isVr);
+      exampleLeaf.dataset.side = isVr ? 'right' : 'left';
+      if (isVr) detailRight.insertBefore(exampleLeaf, back);
+      else detailLeft.append(exampleLeaf);
+      vrDemo.hidden = !isVr;
+      exampleMaterial.hidden = !entry.example;
+      exampleMaterial.innerHTML = entry.example ? lessonExamples[entry.example] : '';
+
+      if (isVr) {
+        const box = document.createElement('div');
+        box.className = 'code-snippet';
+        const codeSteps = document.createElement('div');
+        codeSteps.className = 'code-steps';
+        vrSteps.forEach((step, index) => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'code-line';
+          button.textContent = index + 1;
+          button.title = step.title;
+          button.setAttribute('aria-label', 'Случай ' + (index + 1) + '. ' + step.title);
+          button.addEventListener('click', () => selectVrStep(index));
+          codeSteps.append(button);
+        });
+        const activeCode = document.createElement('pre');
+        activeCode.className = 'code-active';
+        box.append(codeSteps, activeCode);
+        explanation.append(box);
+        vrStep = 0;
+        setVrMode('svg');
+      }
+    }
+
+    function runPending() {
+      const action = pendingAction;
+      pendingAction = null;
+      if (!action) return;
+      if (action.type === 'view') changeView(action.index);
+      else if (action.type === 'section') changeSection(action.index);
+    }
+
+    function changeView(index) {
+      if (endTravel) {
+        pendingAction = { type: 'view', index };
+        return;
+      }
+      if (index === current) return;
+      const returning = index < 0;
+      const prior = current;
+      const isBoard = Boolean(sections[sectionIndex].board);
+      const branch = isBoard ? null : questions[returning ? prior : index];
+      const label = branch ? branch.querySelector('.node-title') : null;
+      const source = !isBoard ? (prior < 0 ? label : focusLabel) : null;
+      const target = !isBoard ? (returning ? label : focusLabel) : null;
+      const overviewTransition = !isBoard && (prior < 0 || returning);
+      const outgoing = snapshot(overviewTransition ? source : null);
+      const origin = overviewTransition ? labelFrame(source) : null;
+      current = index;
+      hovered = null;
+
+      const entry = returning ? null : sections[sectionIndex].entries[index];
+      if (entry) renderEntry(entry);
+      else map.classList.remove('is-vr');
+      map.classList.remove('is-intro');
+      map.classList.toggle('is-focused', !returning);
+      map.classList.toggle('is-board', returning && isBoard);
+      map.classList.toggle('is-topic-overview', returning && !isBoard);
+      root.hidden = !returning;
+      focus.hidden = returning;
+      sectionContext.hidden = !returning || !sections[sectionIndex].context;
+      prevSectionBtn.hidden = !returning || sectionIndex === 0;
+      nextSectionBtn.hidden = !returning || sectionIndex === sections.length - 1;
+      questionGroups.forEach(group => { group.hidden = !returning || isBoard; });
+      boardLeft.hidden = !returning || !isBoard;
+      boardRight.hidden = !returning || !isBoard;
+      detailLeft.hidden = returning;
+      detailRight.hidden = returning;
+      leaves.forEach(leaf => { leaf.hidden = returning || (leaf === exampleLeaf && Boolean(entry?.flow)); });
+      setControls();
+
+      if (compact.matches) {
+        const destination = returning ? (branch || center) : center;
+        destination.scrollIntoView({ block: returning ? 'nearest' : 'start', behavior: 'instant' });
+      }
+
+      introAt = -Infinity;
+      measure();
+      if (frame) cancelAnimationFrame(frame);
+      draw(performance.now());
+      const incoming = snapshot(overviewTransition ? target : null);
+      const destination = overviewTransition ? labelFrame(target) : null;
+      const focusTarget = returning ? (fromStart ? start : (branch || boardRight.querySelector('.board-cta') || nextSectionBtn)) : focus;
+      travel(outgoing, incoming, origin, destination, returning ? -1 : Math.sign(index - prior) || 1, 'x', () => {
+        focusTarget.focus({ preventScroll: true });
+        runPending();
+      });
+    }
+
+    function changeSection(nextIdx) {
+      if (endTravel) {
+        pendingAction = { type: 'section', index: nextIdx };
+        return;
+      }
+      if (current >= 0 || nextIdx === sectionIndex || nextIdx < 0 || nextIdx >= sections.length) return;
+      const direction = Math.sign(nextIdx - sectionIndex);
+      const outgoing = snapshot(null);
+      sectionIndex = nextIdx;
+      hovered = null;
+      renderSectionOverview();
+      setControls();
+
+      map.classList.remove('is-intro');
+      introAt = -Infinity;
+      measure();
+      if (frame) cancelAnimationFrame(frame);
+      draw(performance.now());
+      const incoming = snapshot(null);
+      travel(outgoing, incoming, null, null, direction, 'y', () => {
+        const preferred = direction > 0 ? nextSectionBtn : prevSectionBtn;
+        const alternative = direction > 0 ? prevSectionBtn : nextSectionBtn;
+        (preferred.hidden ? alternative : preferred).focus({ preventScroll: true });
+        runPending();
+      });
+    }
+
+    function stepBy(direction) {
+      const total = sections[sectionIndex].entries.length;
+      const viewing = pendingAction?.type === 'view' ? pendingAction.index : current;
+      if (viewing < 0) return;
+      const index = viewing + direction;
+      if (index >= 0) changeView(index === total ? -1 : index);
+    }
+
+    function revealMap() {
+      if (endTravel) return;
+      map.classList.remove('is-intro');
+      void map.offsetWidth;
+      map.classList.add('is-intro');
+      introAt = performance.now();
+      scheduleDraw();
+    }
+
+    questions.forEach((question, index) => {
+      question.style.setProperty('--delay', (95 + index * stagger) + 'ms');
+      question.addEventListener('click', () => { fromStart = false; changeView(index); });
+    });
+    [...questions, back].forEach(button => {
+      button.addEventListener('pointerenter', () => { hovered = button; scheduleDraw(); });
+      button.addEventListener('pointerleave', () => { hovered = null; scheduleDraw(); });
+      button.addEventListener('focusin', () => { if (button.matches(':focus-visible')) { hovered = button; scheduleDraw(); } });
+      button.addEventListener('focusout', () => { hovered = null; scheduleDraw(); });
+    });
+
+    prevSectionBtn.addEventListener('click', () => changeSection(sectionIndex - 1));
+    nextSectionBtn.addEventListener('click', () => changeSection(sectionIndex + 1));
+    vrPrev.addEventListener('click', () => selectVrStep(vrStep - 1));
+    vrNext.addEventListener('click', () => selectVrStep(vrStep + 1));
+    const vrTabs = [[vrTabUnity, 'unity'], [vrTabAnim, 'anim'], [vrTabSvg, 'svg']];
+    vrTabs.forEach(([tab, mode], index) => {
+      tab.addEventListener('click', () => setVrMode(mode));
+      tab.addEventListener('keydown', event => {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        event.preventDefault();
+        event.stopPropagation();
+        const offset = event.key === 'ArrowLeft' ? -1 : 1;
+        const [nextTab, nextMode] = vrTabs[(index + offset + vrTabs.length) % vrTabs.length];
+        setVrMode(nextMode);
+        nextTab.focus();
+      });
+    });
+
+    replay.addEventListener('click', revealMap);
+    start.addEventListener('click', () => { fromStart = true; changeView(0); });
+    back.addEventListener('click', () => changeView(-1));
+    previous.addEventListener('click', () => stepBy(-1));
+    next.addEventListener('click', () => stepBy(1));
+
+    document.addEventListener('keydown', event => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      if (current < 0) {
+        if (event.key === 'ArrowDown' && sectionIndex < sections.length - 1) {
+          event.preventDefault();
+          changeSection(sectionIndex + 1);
+        } else if (event.key === 'ArrowUp' && sectionIndex > 0) {
+          event.preventDefault();
+          changeSection(sectionIndex - 1);
+        }
+        return;
+      }
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        changeView(-1);
+      } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault();
+        const direction = event.key === 'ArrowLeft' ? -1 : 1;
+        if (sections[sectionIndex].entries[current].vrDemo) selectVrStep(vrStep + direction);
+        else stepBy(direction);
+      }
+    });
+
+    fullscreen.hidden = !document.fullscreenEnabled;
+    fullscreen.addEventListener('click', async () => {
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else await document.documentElement.requestFullscreen();
+      } catch {
+        fullscreen.hidden = true;
+      }
+    });
+    document.addEventListener('fullscreenchange', () => {
+      const label = document.fullscreenElement ? 'Выйти из полноэкранного режима' : 'На весь экран';
+      fullscreen.setAttribute('aria-label', label);
+      fullscreen.querySelector('.control-long').textContent = label;
+      fullscreen.querySelector('.control-short').textContent = document.fullscreenElement ? '↙' : '⛶';
+    });
+
+    toolbar.hidden = false;
+    window.addEventListener('resize', () => {
+      endTravel?.();
+      pendingAction = null;
+      measure();
+    });
+    const layoutObserver = new ResizeObserver(measure);
+    [map, root, focus, detailLeft, detailRight, boardLeft, boardRight, ...leaves].forEach(node => layoutObserver.observe(node));
+    renderSectionOverview();
+    setControls();
+    measure();
+    revealMap();
+  </script>
+</body>
+</html>
