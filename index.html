@@ -296,55 +296,139 @@
     /* Interactive VR Grab Test Demo */
     .board-col {
       display: grid;
-      gap: 12px;
+      gap: clamp(24px, 3.5vh, 46px);
       align-self: center;
       min-width: 0;
     }
     .board-col[data-side="left"] { grid-column: 1; grid-row: 1 / 4; }
     .board-col[data-side="right"] { grid-column: 3; grid-row: 1 / 4; }
-    .board-card, .board-cta {
-      position: relative;
-      min-width: 0;
-      padding: 11px 0 0;
-      border: 0;
-      border-top: 1px solid var(--line);
-      background: transparent;
-      text-align: left;
-    }
+    .board-card { position: relative; min-width: 0; text-align: left; }
+    .board-card[data-side="left"] { padding-right: 12px; }
+    .board-card[data-side="right"] { padding-left: 12px; }
+    .board-card > .terminal { top: .66em; border-radius: 50%; background: var(--blue); }
     .board-card-title {
-      margin: 0 0 7px;
+      margin: 0 0 8px;
       color: var(--ink);
-      font-size: clamp(17px, 1.65vw, 23px);
+      font-size: clamp(18px, 1.65vw, 24px);
+      letter-spacing: -.019em;
       font-weight: 680;
       line-height: 1.18;
-      text-wrap: pretty;
+      text-wrap: balance;
     }
-    .board-card p, .board-cta p {
+    .board-card p {
       margin: 0;
       color: var(--body);
-      font-size: clamp(14px, 1.18vw, 17px);
-      line-height: 1.38;
+      font-size: clamp(15px, 1.19vw, 18px);
+      line-height: 1.37;
+      text-wrap: pretty;
     }
-    .board-card .tool-names { margin-top: 6px; color: var(--quiet); font-size: clamp(12px, 1.07vw, 15px); }
+    .board-card .tool-names { margin-top: 6px; color: var(--quiet); font-size: clamp(14px, 1.12vw, 16px); font-weight: 550; }
+    .board-card .project-name { font-weight: 650; color: var(--blue); margin: -4px 0 6px; }
     .board-cta {
       display: block;
-      width: 100%;
-      padding: 13px;
-      border: 1px solid var(--blue);
-      border-radius: 6px;
-      background: #f7f9ff;
+      padding: 8px 0;
+      margin-top: 6px;
+      border: none;
+      border-bottom: 2px solid currentColor;
+      background: transparent;
+      color: var(--blue);
+      font-size: clamp(16px, 1.28vw, 20px);
+      font-weight: 680;
+      text-align: left;
     }
-    .board-cta:hover .board-cta-action { text-decoration: underline; text-underline-offset: 4px; }
-    .board-cta img {
-      display: block;
-      width: 100%;
-      height: auto;
-      max-height: 180px;
-      margin: 10px 0;
-      object-fit: contain;
-      background: #f0f3f9;
+    .board-cta:hover { color: var(--ink); }
+    .scene-photo {
+      position: relative; display: block; width: 100%; aspect-ratio: 8 / 5;
+      padding: 0; border: 0; margin: 10px 0 12px; background: #edf2fb;
+      overflow: hidden; cursor: zoom-in;
     }
-    .board-cta-action { color: var(--blue); font-size: 15px; font-weight: 700; }
+    .scene-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+    .scene-photo span {
+      position: absolute; right: 6px; bottom: 6px;
+      width: 28px; line-height: 28px; font-size: 22px;
+      background: white; color: var(--ink); font-family: "Segoe UI Symbol", sans-serif;
+    }
+    .scene-photo:hover span, .scene-photo:focus-visible span { color: white; background: var(--blue); }
+    .scene-photo:last-child { margin-bottom: 0; }
+    /* Offline walkthrough of the selected PlayMode tests. */
+    .runner-open {
+      display: block; padding: 3px 0 4px; background: none; border: 0;
+      color: var(--blue); font-size: clamp(16px,1.22vw,19px); line-height: 1.25;
+      font-weight: 680; text-align: left;
+    }
+    .runner-open:hover { text-decoration: underline; text-underline-offset: 4px; }
+    body:has(.runner-dialog[open]) { overflow: hidden; }
+    .runner-dialog {
+      width: min(94vw, 115vh, 1160px); max-width: 96vw; max-height: 96dvh;
+      margin: auto; padding: 0; border: 0; color: var(--ink); background: white;
+      overscroll-behavior: contain;
+    }
+    .runner-dialog::backdrop { background: rgb(12 20 39 / 76%); }
+    .runner-dialog button { border: 0; background: none; color: var(--blue); font-weight: 650; }
+    .runner-top { display: flex; padding: 13px 22px 4px; align-items: baseline; gap: 12px; }
+    .runner-top h2 { margin: 0; line-height: 1.2; font-size: clamp(21px, 2vw, 28px); letter-spacing: -.025em; }
+    .runner-top small { color: var(--quiet); font-size: 15px; }
+    .runner-close { margin-left: auto; padding: 6px 0 6px 8px; white-space: nowrap; }
+    .runner-steps { display: flex; gap: clamp(20px,3vw,44px); padding: 0 22px; }
+    .runner-steps button {
+      font-size: clamp(16px,1.28vw,20px); padding: 8px 0 10px;
+      color: var(--quiet); border-bottom: 3px solid transparent; line-height: 1.25;
+    }
+    .runner-steps button:hover, .runner-steps button[aria-pressed="true"] { color: var(--blue); }
+    .runner-steps button[aria-pressed="true"] { border-color: currentColor; }
+    .runner-viewport { overflow: auto; background: #383838; }
+    .runner-stage { position: relative; width: 100%; aspect-ratio: 650/348; }
+    .runner-stage img { display: block; width: 100%; height: auto; }
+    .runner-stage .runner-hit[hidden], .runner-stage .runner-mark[hidden] { display: none; }
+    .runner-stage .runner-hit, .runner-mark {
+      position: absolute; box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 4px #346aff;
+      padding: 0; border-radius: 3px;
+    }
+    .runner-stage .runner-hit {
+      bottom: 0; left: 77.3%; width: 14.5%; height: 6.7%;
+      box-shadow: inset 0 0 0 2px #fff, 0 0 0 2px #346aff;
+    }
+    .runner-stage .runner-hit:hover, .runner-stage .runner-hit:focus-visible { background: rgb(66 120 255 / 22%); outline: 3px solid #88b8ff; }
+    .runner-mark { pointer-events: none; }
+    [data-phase="1"] .runner-mark { bottom: 5.3%; left: .1%; width: 83.8%; height: 6.9%; }
+    [data-phase="2"] .runner-mark { top: 7.3%; right: 0; width: 15.8%; height: 7.4%; }
+    .runner-footer { display: flex; gap: 18px; justify-content: space-between; align-items: center; padding: 16px 22px 19px; }
+    .runner-caption { flex: 1; min-height: 4.2em; font-size: clamp(16px,1.3vw,20px); color: var(--body); line-height: 1.4; }
+    .runner-caption strong { display: block; color: var(--ink); margin-bottom: 3px; font-size: 1.12em; }
+    .runner-caption p { margin: 0; text-wrap: pretty; }
+    .runner-actions { display: flex; align-items: center; gap: 12px; }
+    .runner-actions button { min-height: 44px; padding: 7px 0; white-space: nowrap; }
+    .runner-actions .runner-next { padding: 9px 16px; color: white; background: var(--blue); }
+    .runner-actions .runner-next:hover { background: #183790; }
+    .runner-zoom { display: none; }
+    @media (min-width: 861px) {
+      .map[data-section="2"] .runner-branch .scene-photo { margin-bottom: 4px; }
+      .map[data-section="2"] .runner-branch .scene-photo img { object-position: center 70%; }
+    }
+    @media (max-width: 760px), (max-height: 560px) {
+      .runner-dialog { width: min(94vw, 740px); }
+      .runner-top { padding: 10px 13px 2px; }
+      .runner-top small { display: none; }
+      .runner-steps { padding: 0 13px; gap: 0; justify-content: space-between; }
+      .runner-steps button { font-size: clamp(13px,3.8vw,16px); min-height: 44px; }
+      .runner-footer { display: block; padding: 12px 14px; }
+      .runner-caption { font-size: 15px; }
+      .runner-actions { justify-content: space-between; margin-top: 10px; font-size: 14px; }
+      .runner-zoom { display: block; }
+      .runner-viewport { max-height: 43dvh; }
+      .runner-viewport.is-zoomed .runner-stage { width: max(750px, 140%); }
+    }
+    body:has(.scene-dialog[open]) { overflow: hidden; }
+    .scene-dialog {
+      color: var(--ink); background: white; border: 0; padding: 0;
+      width: min(94vw, 110.4vh, 1280px); max-width: 96vw; max-height: 95dvh;
+    }
+    .scene-dialog::backdrop { background: rgb(12 20 39 / 76%); }
+    .scene-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 16px; }
+    .scene-bar h2 { font-size: clamp(17px, 2vw, 24px); margin: 0; line-height: 1.2; }
+    .scene-close { color: var(--blue); background: transparent; padding: 6px; border: 0; font-weight: 650; white-space: nowrap; }
+    .scene-dialog img { display: block; width: 100%; height: auto; max-height: 69dvh; object-fit: contain; }
+    .scene-dialog p { margin: 0; padding: 12px 16px 16px; color: var(--body); font-size: clamp(15px, 1.27vw, 18px); }
     .board-card .sample {
       border-left: 2px solid #b4c6f4;
       padding: 2px 0 2px 9px;
@@ -355,19 +439,19 @@
     .sample strong { font-weight: 680; }
     .tool-flow {
       display: grid;
-      grid-template-columns: minmax(0, 1.13fr) auto minmax(0, .87fr);
-      align-items: baseline;
+      grid-template-columns: minmax(max-content, 1fr) auto minmax(0, 1fr);
+      align-items: start;
       gap: 7px;
       padding: 3px 0 3px 8px;
       border-left: 2px solid #b4c6f4;
     }
     .tool-flow .tool-values { display: flex; flex-wrap: wrap; column-gap: 12px; row-gap: 3px; }
-    .tool-flow .tool-caption { display: block; color: var(--quiet); font-size: 12px; line-height: 1.24; }
+    .tool-flow .tool-caption { display: block; margin-bottom: 2px; color: var(--quiet); font-size: clamp(13px, 1.01vw, 15px); line-height: 1.24; }
     .tool-flow strong, .tool-flow code { font-size: clamp(16px, 1.46vw, 22px); line-height: 1.17; }
     .tool-flow code { font-size: clamp(14px, 1.37vw, 20px); }
     .tool-flow strong { color: var(--ink); font-weight: 720; }
     .tool-flow .tool-input { white-space: nowrap; }
-    .tool-flow .tool-arrow { color: var(--blue); font-size: 20px; font-weight: 650; }
+    .tool-flow .tool-arrow { margin-top: .72em; line-height: 1.1; color: var(--blue); font-size: 20px; font-weight: 650; }
     .board-card code {
       color: var(--blue);
       font: 600 .95em/1.35 Consolas, monospace;
@@ -667,7 +751,18 @@
       text-wrap: pretty;
     }
 
+    .section-nav, .section-context { font-size: clamp(14px, 1.09vw, 16px); }
+    .is-board .root-title { letter-spacing: -.042em; }
+    @media (min-width: 861px) {
+      .map[data-section="1"] .board-col[data-side="left"] { gap: clamp(36px, 7vh, 76px); }
+      .map[data-section="2"] .scene-photo { aspect-ratio: 2 / 1; max-height: 15vh; margin-block: 8px; }
+      .map.is-board { padding-block: clamp(14px, 2.4vh, 30px); }
+      .map[data-section="1"] .board-col[data-side="right"] { gap: clamp(42px, 9vh, 98px); }
+
+    }
     @media (max-width: 860px) {
+      .board-card[data-side] { padding: 0 0 0 12px; }
+      .scene-photo { max-width: 450px; }
       .page { width: calc(100% - 44px); padding-block: 17px 0; }
       .map { grid-template-columns: minmax(0,1fr); grid-template-rows: auto; min-height: 0; gap: 22px; padding: 22px 0 30px 20px; }
       .map.is-board, .map.is-vr { padding-block: 22px 30px; }
@@ -686,6 +781,10 @@
       .node-title { font-size: clamp(19px, 5.5vw, 27px); }
       .reply { max-width: 60ch; font-size: 15px; }
       .toolbar { position: sticky; bottom: 0; min-height: 52px; }
+    }
+    @media (min-width: 861px) and (max-height: 820px) {
+      .map.is-board[data-section="2"] .board-col[data-side="right"] { gap: 18px; }
+      .map[data-section="1"] .board-card .tool-names { margin-top: 4px; }
     }
     @media (max-width: 470px) {
       .toolbar { grid-template-columns: auto 1fr auto; gap: 4px; }
@@ -841,6 +940,43 @@
     </nav>
   </main>
 
+  <dialog class="runner-dialog" aria-labelledby="runner-title">
+    <div class="runner-top">
+      <h2 id="runner-title">Test Runner</h2>
+      <small>Кадры запуска в Unity Test Framework</small>
+      <button class="runner-close" type="button" aria-label="Закрыть Test Runner">Закрыть ×</button>
+    </div>
+    <div class="runner-steps" role="group" aria-label="Этапы запуска">
+      <button type="button" aria-pressed="true" autofocus>1. Выбор тестов</button>
+      <button type="button" aria-pressed="false">2. Запуск</button>
+      <button type="button" aria-pressed="false">3. Результат</button>
+    </div>
+    <div class="runner-viewport">
+      <div class="runner-stage">
+        <img src="visuals/test-runner-selected.png" width="650" height="348" alt="Вкладка PlayMode в Unity">
+        <button class="runner-hit" type="button" aria-label="Run Selected – показать кадры запуска выбранной группы"></button>
+        <span class="runner-mark" hidden aria-hidden="true"></span>
+      </div>
+    </div>
+    <div class="runner-footer">
+      <div class="runner-caption" aria-live="polite" aria-atomic="true">
+        <strong></strong><p></p>
+      </div>
+      <div class="runner-actions">
+        <button type="button" class="runner-zoom" aria-pressed="false">Увеличить</button>
+        <button type="button" class="runner-next">Показать запуск</button>
+      </div>
+    </div>
+  </dialog>
+  <dialog class="scene-dialog" aria-labelledby="scene-title" aria-describedby="scene-caption">
+    <div class="scene-bar">
+      <h2 id="scene-title"></h2>
+      <button type="button" class="scene-close" autofocus>Закрыть ×</button>
+    </div>
+    <img alt="" width="1520" height="950">
+    <p id="scene-caption"></p>
+  </dialog>
+
   <script>
     // Positions, labels and outcomes follow OvalGrabVisualDemo in PalmGrabDemoTests.cs.
     const vrSteps = [
@@ -953,13 +1089,13 @@
       {
         shortTitle: 'Инструменты',
         title: ['Инструменты', 'автотестирования'],
-        context: ['Корзина с двумя товарами по 500 ₽', 'Ожидаем 1\u00a0000\u00a0₽'],
+        context: ['Три уровня проверки корзины', '2 × 500 ₽ = 1\u00a0000\u00a0₽'],
         entries: [],
         board: {
           left: [
             {
               title: 'Функция',
-              flow: { label: 'Вызов', input: '<code>итог(2,500)</code>', outputs: [['Возвращает', '1&nbsp;000&nbsp;₽']] },
+              flow: { label: 'Вызов', input: '<code>итог(2, 500)</code>', outputs: [['Возвращает', '1&nbsp;000&nbsp;₽']] },
               tools: 'pytest, JUnit'
             },
             {
@@ -979,17 +1115,13 @@
               diagram: '<figure class="request-study">' +
                 '<div class="request-rate"><span>Реже</span><span class="request-dots" style="--interval: 32px" aria-hidden="true"></span></div>' +
                 '<div class="request-rate"><span>Чаще</span><span class="request-dots" style="--interval: 15px" aria-hidden="true"></span></div>' +
-                '<figcaption>С ростом частоты сравниваем <strong>время ответа</strong> и <strong>долю ошибок</strong>.</figcaption></figure>',
+                '<figcaption>Сравниваем <strong>время ответа</strong> и <strong>долю ошибок</strong>.</figcaption></figure>',
               tools: 'k6, JMeter'
             },
             {
               title: 'Жест на телефоне',
               sample: '<strong>Свайп влево</strong> → открылась следующая карточка товара.',
               tools: 'Appium, Espresso'
-            },
-            {
-              title: 'Как выбрать уровень',
-              text: 'Логику проверяем на уровне функций, обмен с сервером – через API, ключевые действия пользователя – через интерфейс.'
             }
           ]
         }
@@ -1001,7 +1133,7 @@
           left: [
             {
               title: 'В виртуальной сцене',
-              sample: 'Задаём положение руки и предмета → проверяем выбор цели, столкновения и реакцию сцены.'
+              sample: 'Задаём положение руки и предмета. Проверяем выбор цели и столкновения.'
             },
             {
               title: 'На устройстве',
@@ -1016,18 +1148,24 @@
             {
               title: 'Среды и симуляторы',
               checklist: [
-                '<strong>Unity AR Foundation.</strong> Обнаружение плоскостей в сцене редактора.',
-                '<strong>Unreal.</strong> Сценарии уровня. Gauntlet запускает их в редакторе и сборке.',
-                '<strong>WebXR.</strong> Эмуляция поз шлема и ввода контроллеров в браузере.'
+                '<strong>Unity AR Foundation.</strong> Поиск плоскостей в редакторе.',
+                '<strong>Unreal.</strong> Запуск тестов уровня в редакторе и в сборке через Gauntlet.',
+                '<strong>WebXR.</strong> Имитация движений шлема и контроллеров в браузере.'
               ]
             }
           ],
           right: [
             {
-              title: 'Автотест из «Галактического шефа»',
-              text: 'Виртуальная ладонь выбирает кубик внутри зоны. Проверим, что происходит при смене положения кубика.',
-              img: 'vr-demo-frames/step_1.png',
-              alt: 'Кубик внутри зоны перед ладонью выбран, кадр Unity',
+              title: 'Unity Test Framework',
+              project: '«Галактический шеф»',
+              text: 'В Play Mode тест проверяет выбор предмета без VR-шлема.',
+              runner: true,
+              photo: 'kitchen'
+            },
+            {
+              title: 'Как ладонь выбирает предмет',
+              photo: 'ingredient',
+              text: 'В игре берём продукт с доски. В тесте вместо него используем кубик. В каких положениях ладонь его выберет?',
               action: 'Открыть шесть проверок →',
               ctaEntry: 0
             }
@@ -1035,7 +1173,7 @@
         },
         entries: [
           {
-            title: 'Проверка захвата ладони',
+            title: 'Выбор цели для захвата',
             explanationTitle: 'Код текущего случая',
             explanation: 'Тест ставит кубик в заданную точку и сверяет, выбран ли он. Затем сохраняет кадр.',
             exampleTitle: 'Положение кубика',
@@ -1289,38 +1427,189 @@
         '</div><span class="tool-arrow">→</span><div class="tool-values">' + outputs.join('') + '</div></div>';
     }
 
+    // Real captures from one filtered run. No live connection to the editor is needed.
+    const runnerFrames = [
+      {
+        file: 'selected',
+        alt: 'Вкладка PlayMode. Выделена группа PalmGrabTests. У трёх тестов серые кружки.',
+        title: 'Выбрана группа PalmGrabTests',
+        text: 'Серые кружки у трёх тестов означают, что результатов ещё нет. Кнопка Run Selected запускает выбранную группу в режиме PlayMode.',
+        action: 'Показать запуск'
+      },
+      {
+        file: 'starting',
+        alt: 'В нижней части окна появилась полоса Enter Play Mode. Тесты готовятся к запуску.',
+        title: 'Unity переходит в игровой режим',
+        text: 'Полоса внизу показывает ход запуска. Тесты проверяют границы зоны захвата, выбор ближайшего предмета и поворот ладони.',
+        action: 'К результату →'
+      },
+      {
+        file: 'passed',
+        alt: 'У всех трёх тестов зелёные галочки. В правом верхнем углу показано 3 пройденных, 0 с ошибками, 0 без результата.',
+        title: 'Пройдены все три теста',
+        text: 'Зелёные галочки означают, что результаты совпали с ожидаемыми. Справа вверху – итог группы PalmGrabTests, внизу – время выполнения (0,313 с).',
+        action: 'К началу'
+      }
+    ];
+    const runner = document.querySelector('.runner-dialog');
+    const runnerTabs = [...runner.querySelectorAll('.runner-steps button')];
+    const runnerFrame = runner.querySelector('img');
+    const runnerViewport = runner.querySelector('.runner-viewport');
+    const runnerHit = runner.querySelector('.runner-hit');
+    const runnerNext = runner.querySelector('.runner-next');
+    const runnerZoom = runner.querySelector('.runner-zoom');
+    let runnerIndex = 0, runnerTimer = 0;
+
+    function zoomRunner(enabled) {
+      runnerZoom.setAttribute('aria-pressed', String(enabled));
+      runnerZoom.textContent = enabled ? 'Уменьшить' : 'Увеличить';
+      runnerViewport.classList.toggle('is-zoomed', enabled);
+      runnerViewport.scrollLeft = enabled && runnerIndex !== 1 ? runnerViewport.scrollWidth : 0;
+      runnerViewport.scrollTop = enabled && runnerIndex !== 2 ? runnerViewport.scrollHeight : 0;
+    }
+
+    function showRunnerFrame(index) {
+      clearTimeout(runnerTimer);
+      const frame = runnerFrames[index];
+      runnerIndex = index;
+      runner.dataset.phase = String(index);
+      runnerTabs.forEach((tab, i) => tab.setAttribute('aria-pressed', String(i === index)));
+      runnerFrame.src = 'visuals/test-runner-' + frame.file + '.png';
+      runnerFrame.alt = frame.alt;
+      runnerHit.hidden = index !== 0;
+      runner.querySelector('.runner-mark').hidden = index === 0;
+      runner.querySelector('.runner-caption strong').textContent = frame.title;
+      runner.querySelector('.runner-caption p').textContent = frame.text;
+      runnerNext.textContent = frame.action;
+      zoomRunner(runnerViewport.classList.contains('is-zoomed'));
+    }
+
+    function openRunner() {
+      zoomRunner(false);
+      showRunnerFrame(0);
+      runner.showModal();
+      runner.scrollTop = 0;
+    }
+
+    function playRunner() {
+      runnerNext.focus({ preventScroll: true });
+      showRunnerFrame(1);
+      // Pause on the loading frame for the presentation, independently of actual run time.
+      runnerTimer = setTimeout(() => {
+        if (runner.open && runnerIndex === 1) showRunnerFrame(2);
+      }, 5200);
+    }
+
+    runnerTabs.forEach((tab, i) => tab.addEventListener('click', () => showRunnerFrame(i)));
+    runnerZoom.addEventListener('click', () => {
+      clearTimeout(runnerTimer);
+      zoomRunner(!runnerViewport.classList.contains('is-zoomed'));
+    });
+    runnerHit.addEventListener('click', playRunner);
+    runnerNext.addEventListener('click', () => {
+      if (runnerIndex === 0) playRunner();
+      else showRunnerFrame(runnerIndex === 1 ? 2 : 0);
+    });
+    runner.addEventListener('keydown', event => {
+      if (event.altKey || event.metaKey || event.ctrlKey) return;
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      event.preventDefault();
+      event.stopPropagation();
+      showRunnerFrame(Math.min(2, Math.max(0, runnerIndex + (event.key === 'ArrowLeft' ? -1 : 1))));
+      runnerTabs[runnerIndex].focus({ preventScroll: true });
+    });
+    runner.querySelector('.runner-close').addEventListener('click', () => runner.close());
+    runner.addEventListener('close', () => clearTimeout(runnerTimer));
+    runner.addEventListener('click', e => {
+      if (e.target !== runner) return;
+      const r = runner.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) runner.close();
+    });
+
+    const scenePhotos = {
+      kitchen: {
+        title: 'Кухня «Галактического шефа»',
+        alt: 'Рабочее место игрока в Unity. Перед ним доска с продуктом, справа тарелки и окно выдачи.',
+        caption: 'Как проверить, выберет ли ладонь продукт на доске? В окне Test Runner запускаем тест в режиме Play Mode.'
+      },
+      ingredient: {
+        title: 'Выбор предмета на доске',
+        alt: 'На разделочной доске лежит фиолетовый плод. Рядом находятся другие продукты и кухонные принадлежности.',
+        caption: 'В игре ладонь должна выбрать нужный предмет. В тестовой сцене ставим кубик в точно заданную точку и сверяем выбор цели.'
+      }
+    };
+    const sceneDialog = document.querySelector('.scene-dialog');
+    const sceneImage = sceneDialog.querySelector('img');
+    sceneDialog.querySelector('button').addEventListener('click', () => sceneDialog.close());
+    sceneDialog.addEventListener('click', event => {
+      if (event.target !== sceneDialog) return;
+      const r = sceneDialog.getBoundingClientRect();
+      if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) sceneDialog.close();
+    });
+
+    function scenePhoto(key) {
+      const photo = scenePhotos[key];
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'scene-photo';
+      button.setAttribute('aria-haspopup', 'dialog');
+      button.setAttribute('aria-label', 'Увеличить кадр. ' + photo.title);
+      const img = new Image(1520, 950);
+      img.alt = photo.alt;
+      img.src = 'visuals/chef-' + key + '.png';
+      button.append(img);
+      button.insertAdjacentHTML('beforeend', '<span aria-hidden="true">⤢</span>');
+      button.addEventListener('click', () => {
+        sceneDialog.querySelector('h2').textContent = photo.title;
+        sceneImage.alt = photo.alt;
+        sceneImage.src = img.src;
+        sceneDialog.querySelector('p').textContent = photo.caption;
+        sceneDialog.showModal();
+      });
+      return button;
+    }
+
     function renderBoardCards(container, cards) {
       container.textContent = '';
       for (const c of cards) {
-        const terminal = '<span class="terminal" aria-hidden="true"></span>';
+        const card = document.createElement('article');
+        card.className = 'board-card';
+        card.dataset.side = container.dataset.side;
+        card.innerHTML = '<span class="terminal" aria-hidden="true"></span>' +
+          '<h3 class="board-card-title">' + c.title + '</h3>' +
+          (c.project ? '<p class="project-name">' + c.project + '</p>' : '') +
+          (c.flow ? renderToolFlow(c.flow) : '') +
+          (c.sample ? '<p class="sample">' + c.sample + '</p>' : '') +
+          (c.diagram || '') +
+          (c.text ? '<p>' + c.text + '</p>' : '') +
+          (c.tools ? '<p class="tool-names">' + c.tools + '</p>' : '') +
+          (c.passages ? c.passages.map(p => '<p class="answer-excerpt">' + p + '</p>').join('') : '') +
+          (c.equivalence ? '<p class="answer-equivalence">' + c.equivalence + '</p>' : '') +
+          (c.checklist ? '<ul class="content-list"><li>' + c.checklist.join('</li><li>') + '</li></ul>' : '');
+        if (c.photo) {
+          const photo = scenePhoto(c.photo);
+          if (c.ctaEntry === undefined) card.append(photo);
+          else card.querySelector('.board-card-title').after(photo);
+        }
+        if (c.runner) {
+          card.classList.add('runner-branch');
+          const open = document.createElement('button');
+          open.type = 'button';
+          open.className = 'runner-open';
+          open.setAttribute('aria-haspopup', 'dialog');
+          open.textContent = 'Открыть Test Runner →';
+          open.addEventListener('click', openRunner);
+          card.append(open);
+        }
         if (c.ctaEntry !== undefined) {
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'board-cta';
-          btn.dataset.side = container.dataset.side;
-          btn.innerHTML = terminal +
-            '<h3 class="board-card-title">' + c.title + '</h3>' +
-            '<p>' + c.text + '</p>' +
-            '<img src="' + c.img + '" alt="' + c.alt + '">' +
-            '<span class="board-cta-action">' + c.action + '</span>';
+          btn.textContent = c.action;
           btn.addEventListener('click', () => { fromStart = false; changeView(c.ctaEntry); });
-          container.append(btn);
-        } else {
-          const card = document.createElement('article');
-          card.className = 'board-card';
-          card.dataset.side = container.dataset.side;
-          card.innerHTML = terminal +
-            '<h3 class="board-card-title">' + c.title + '</h3>' +
-            (c.flow ? renderToolFlow(c.flow) : '') +
-            (c.sample ? '<p class="sample">' + c.sample + '</p>' : '') +
-            (c.diagram || '') +
-            (c.text ? '<p>' + c.text + '</p>' : '') +
-            (c.tools ? '<p class="tool-names">' + c.tools + '</p>' : '') +
-            (c.passages ? c.passages.map(p => '<p class="answer-excerpt">' + p + '</p>').join('') : '') +
-            (c.equivalence ? '<p class="answer-equivalence">' + c.equivalence + '</p>' : '') +
-            (c.checklist ? '<ul class="content-list"><li>' + c.checklist.join('</li><li>') + '</li></ul>' : '');
-          container.append(card);
+          card.append(btn);
         }
+        container.append(card);
       }
     }
 
@@ -1332,6 +1621,7 @@
       span.textContent = sec.title[1];
       root.append(span);
 
+      map.dataset.section = sectionIndex;
       const isBoard = Boolean(sec.board);
       map.classList.toggle('is-board', isBoard);
       map.classList.toggle('is-topic-overview', !isBoard);
@@ -1490,8 +1780,8 @@
         if (progress === 0) continue;
 
         const highlighted = node === hovered;
-        pen.strokeStyle = highlighted ? blue : topicOverview ? blue + 'ab' : current < 0 ? wire : blue + '9c';
-        pen.lineWidth = highlighted ? 2.4 : topicOverview ? 1.45 : 1;
+        pen.strokeStyle = highlighted ? blue : topicOverview ? blue + 'ab' : current < 0 ? blue + '80' : blue + '9c';
+        pen.lineWidth = highlighted ? 2.4 : topicOverview ? 1.45 : 1.3;
         trace(length, 1 - (1 - progress) ** 2);
         pen.beginPath();
         pen.moveTo(fromX, fromY);
@@ -1871,7 +2161,7 @@
     next.addEventListener('click', () => stepBy(1));
 
     document.addEventListener('keydown', event => {
-      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      if (runner.open || sceneDialog.open || event.altKey || event.ctrlKey || event.metaKey) return;
       if (current < 0) {
         if (event.key === 'ArrowDown' && sectionIndex < sections.length - 1) {
           event.preventDefault();
